@@ -1,0 +1,140 @@
+import { PGlite } from '@electric-sql/pglite'
+import { readdir, readFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+export const author = '20000000-0000-4000-8000-000000000001',
+  learner = '20000000-0000-4000-8000-000000000002',
+  other = '20000000-0000-4000-8000-000000000003'
+export async function examFixture() {
+  const db = new PGlite()
+  try {
+    await db.exec(
+      `create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}');create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth,public to anon,authenticated;grant execute on function auth.uid() to anon,authenticated;`,
+    )
+    for (const name of (
+      await readdir(new URL('../../supabase/migrations', import.meta.url))
+    )
+      .filter((name) => name.endsWith('.sql'))
+      .sort())
+      await db.exec(
+        await readFile(
+          new URL(`../../supabase/migrations/${name}`, import.meta.url),
+          'utf8',
+        ),
+      )
+    await db.exec(
+      await readFile(
+        new URL('../../supabase/seed.sql', import.meta.url),
+        'utf8',
+      ),
+    )
+    for (const id of [author, learner, other])
+      await db.query('insert into auth.users(id) values($1)', [id])
+    const subject = (
+      await db.query("select id from public.subjects where slug='javascript'")
+    ).rows[0].id
+    async function identity(id, role = 'authenticated') {
+      if (!['authenticated', 'anon', 'postgres'].includes(role))
+        throw new Error('Invalid test role')
+      await db.exec('reset role')
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
+        id || '',
+      ])
+      await db.exec(`set role ${role}`)
+    }
+    async function rpc(name, values = []) {
+      return (
+        await db.query(
+          `select public.${name}(${values.map((_, i) => `$${i + 1}`).join(',')}) as data`,
+          values,
+        )
+      ).rows[0].data
+    }
+    async function quiz(extra = {}) {
+      await identity(author)
+      const bank = await rpc('create_question_bank', [
+        subject,
+        'Local exam bank',
+        '',
+      ])
+      const group = await rpc('save_question_group', [
+        bank,
+        null,
+        'Shared passage',
+        [{ kind: 'text', text: 'An original passage' }],
+        null,
+      ])
+      const questions = []
+      for (const [type, points] of [
+        ['single_choice', 2],
+        ['multiple_choice', 3],
+        ['true_false', 1],
+        ['fill_blank', 4],
+      ]) {
+        const options = type.includes('choice')
+          ? [0, 1, 2].map((n) => ({ id: randomUUID(), text: `Choice ${n}` }))
+          : []
+        const key =
+          type === 'single_choice'
+            ? { option_ids: [options[0].id] }
+            : type === 'multiple_choice'
+              ? { option_ids: [options[0].id, options[1].id] }
+              : type === 'true_false'
+                ? { value: false }
+                : { accepted: ['Hà Nội'], case_sensitive: false }
+        const payload = {
+          type,
+          points,
+          content: { blocks: [{ kind: 'text', text: `Question ${type}` }] },
+          options,
+          answer_key: key,
+          explanation: [{ kind: 'text', text: 'Private explanation' }],
+          difficulty: 'easy',
+          topic_id: null,
+          group_id:
+            type === 'true_false' || type === 'fill_blank' ? group.id : null,
+          tags: [],
+        }
+        const saved = await rpc('save_question', [bank, null, payload, null])
+        questions.push({ ...payload, id: saved.id })
+      }
+      const config = {
+        title: 'Fixture exam',
+        description: 'Original local test',
+        subject_id: subject,
+        difficulty: 'easy',
+        mode: 'practice',
+        visibility: 'public',
+        duration_seconds: null,
+        max_attempts: 1,
+        opens_at: null,
+        closes_at: null,
+        review_policy: 'immediate',
+        shuffle_questions: true,
+        shuffle_options: true,
+        passing_score: 5,
+        leaderboard_enabled: false,
+        allow_report: true,
+        ...extra,
+      }
+      const id = await rpc('create_quiz_draft', [config]),
+        revision = await rpc('save_quiz_draft', [
+          id,
+          config,
+          questions.map((q) => ({ question_id: q.id })),
+          1,
+        ]),
+        published = await rpc('publish_quiz', [id, revision])
+      return {
+        id,
+        questions,
+        version_id: published.version_id,
+        revision: published.revision,
+        config,
+      }
+    }
+    return { db, identity, rpc, quiz }
+  } catch (error) {
+    await db.close()
+    throw error
+  }
+}

@@ -4,6 +4,10 @@
 > Ngôn ngữ giao diện: tiếng Việt. Tên sản phẩm tạm thời: QuizHub.
 > Trạng thái: đặc tả trước triển khai, chưa có source code hoặc Supabase project được xác minh.
 
+## Điều chỉnh yêu cầu — 13/12/2026
+
+Theo yêu cầu chủ dự án, phương thức đăng nhập hiện tại là **Supabase Auth email/password**, thay thế mặc định Google OAuth-only trong các phần bên dưới. Frontend dùng `signInWithPassword`, không yêu cầu Google client/consent. Người dùng tự đăng ký tại `/register` và đăng nhập tại `/login`. Đăng ký dùng `signUp`, metadata chỉ có tên hiển thị, hỗ trợ xác nhận email qua callback PKCE theo chính sách Auth. Quên/đổi mật khẩu chưa triển khai. RLS/RPC, profile trigger và role/status giữ nguyên; không lưu mật khẩu trong bảng ứng dụng. Cấu hình dự án hiện dùng Supabase hosted, đã bỏ Docker/local runtime và Supabase CLI dependency; migration SQL vẫn cần áp trên project mới trước khi sử dụng. Không chạy remote migration nếu chưa có project đích được chủ dự án cho phép.
+
 ## 0. Chỉ thị dành cho Codex
 
 Đọc toàn bộ tài liệu trước khi sửa repository. Đây là nguồn yêu cầu chính của dự án. Mục tiêu là xây dựng **website hoạt động thật, kết nối Supabase thật**, không chỉ tạo UI demo.
