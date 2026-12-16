@@ -1,11 +1,16 @@
 import { PGlite } from '@electric-sql/pglite'
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 export const author = '20000000-0000-4000-8000-000000000001',
   learner = '20000000-0000-4000-8000-000000000002',
   other = '20000000-0000-4000-8000-000000000003'
-export async function examFixture({ storage = false, realtime = false } = {}) {
-  const db = new PGlite()
+export async function examFixture({
+  storage = false,
+  realtime = false,
+  receipt = false,
+} = {}) {
+  const db = receipt ? new PGlite({ extensions: { pgcrypto } }) : new PGlite()
   try {
     await db.exec(
       `create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}');create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth,public to anon,authenticated;grant execute on function auth.uid() to anon,authenticated;`,
@@ -37,6 +42,13 @@ export async function examFixture({ storage = false, realtime = false } = {}) {
         insert into realtime.messages values(p_topic,'broadcast',p_event,p_payload,p_private)
       $$;
     `)
+    if (receipt)
+      await db.exec(`
+        create schema extensions;
+        create extension pgcrypto with schema extensions;
+        create schema vault;
+        create table vault.decrypted_secrets(name text primary key,decrypted_secret text);
+      `)
     for (const name of (
       await readdir(new URL('../../supabase/migrations', import.meta.url))
     )

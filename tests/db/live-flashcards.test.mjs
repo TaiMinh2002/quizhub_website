@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { test } from 'node:test'
 import { examFixture, author, learner, other } from './exam-fixture.mjs'
 
@@ -335,6 +335,86 @@ test('first-round snapshots target eligible members and never contain grading da
       ).rows.length,
       1,
     )
+  } finally {
+    await db.close()
+  }
+})
+
+test('a relay receipt preserves the deadline and binds the answer to the authenticated player', async () => {
+  const { db, identity, quiz, rpc } = await examFixture({ receipt: true })
+  try {
+    const q = await quiz()
+    const room = await rpc('create_live_room', [q.id, 30, randomUUID()])
+    const lobby = await rpc('get_live_room', [room])
+    for (const member of [learner, other]) {
+      await identity(member)
+      await rpc('join_live_room', [lobby.code])
+    }
+    await identity(author)
+    const ready = await rpc('get_live_room', [room])
+    await rpc('change_live_round', [room, ready.revision, 'next'])
+
+    const key = 'local-test-secret'
+    await identity(null, 'postgres')
+    await db.query('insert into vault.decrypted_secrets values($1,$2)', [
+      'quizhub_live_answer_receipt',
+      key,
+    ])
+    const { cutoff } = (
+      await db.query(
+        "update private.live_rooms set deadline=clock_timestamp()-interval '180 milliseconds' where id=$1 returning floor(extract(epoch from deadline)*1000)::bigint as cutoff",
+        [room],
+      )
+    ).rows[0]
+    const deadline = Number(cutoff)
+    const response = { option_ids: q.questions[0].answer_key.option_ids }
+    const body = JSON.stringify({
+      p_room_id: room,
+      p_position: 1,
+      p_response: response,
+    })
+    const sign = (ms, member, content = body) =>
+      createHmac('sha256', key)
+        .update(['quizhub-live-v1', ms, member, content].join('\n'))
+        .digest('hex')
+    const before = deadline - 20
+    const signature = sign(before, learner)
+    const submit = (...args) => rpc('answer_live_question_with_receipt', args)
+
+    await identity(other)
+    await assert.rejects(
+      submit(body, before, signature),
+      /LIVE_RECEIPT_INVALID/,
+    )
+    await assert.rejects(
+      submit(body, deadline + 20, sign(deadline + 20, other)),
+      /LIVE_ROUND_CLOSED/,
+    )
+    await identity(learner)
+    await assert.rejects(
+      rpc('answer_live_question', [room, 1, response]),
+      /LIVE_ROUND_CLOSED/,
+    )
+    await assert.rejects(
+      submit(body + ' ', before, signature),
+      /LIVE_RECEIPT_INVALID/,
+    )
+    await assert.rejects(
+      submit(body, before - 1, signature),
+      /LIVE_RECEIPT_INVALID/,
+    )
+    await assert.rejects(
+      submit(body, before - 4000, sign(before - 4000, learner)),
+      /LIVE_RECEIPT_INVALID/,
+    )
+    assert.deepEqual(await submit(body, before, signature), {
+      position: 1,
+      accepted: true,
+    })
+    assert.deepEqual(await submit(body, before, signature), {
+      position: 1,
+      accepted: true,
+    })
   } finally {
     await db.close()
   }

@@ -11,6 +11,7 @@ import { QueryState } from '../community/QueryState'
 import { errorMessage } from '../../lib/errors'
 import { rpc } from '../../lib/rpc'
 import { supabase } from '../../lib/supabase'
+import { submitLiveAnswer } from './submitLiveAnswer'
 
 function withServerClock(room) {
   return {
@@ -188,7 +189,7 @@ export default function LiveRoomPage() {
             p_revision: query.data.revision,
             p_action: command,
           })
-        : rpc('answer_live_question', {
+        : submitLiveAnswer({
             p_room_id: roomId,
             p_position: position,
             p_response: response,
