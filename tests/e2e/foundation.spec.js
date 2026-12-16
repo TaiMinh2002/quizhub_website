@@ -40,3 +40,28 @@ test('private routes restore destination through login and failed callback is re
     page.getByRole('heading', { name: 'Góc học tập của riêng bạn.' }),
   ).toBeVisible()
 })
+
+test('a guest can submit and retry the public demo with no backend', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Làm bài thử' }).click()
+  await expect(page).toHaveURL(/\/demo$/)
+  const submit = page.getByRole('button', { name: 'Nộp bài thử' })
+  await expect(submit).toBeDisabled()
+  const cards = page.getByRole('article')
+  await expect(cards).toHaveCount(4)
+  await cards.nth(0).getByRole('radio', { name: 'B. 60.000 đồng' }).check()
+  await cards.nth(1).getByRole('radio', { name: 'A. go', exact: true }).check()
+  await cards.nth(3).getByRole('checkbox', { name: 'A. 0' }).check()
+  await cards.nth(3).getByRole('checkbox', { name: 'B. 1' }).check()
+  await submit.click()
+  await expect(page.getByRole('status')).toContainText('2/4 câu đúng')
+  await expect(cards.nth(2)).toContainText('Bỏ trống')
+  await expect(cards.nth(1)).toContainText('Đáp án là “goes”')
+  await expect(cards.nth(0).getByRole('radio').first()).toBeDisabled()
+  await page.getByRole('button', { name: 'Làm lại' }).click()
+  await expect(submit).toBeDisabled()
+  await expect(page.getByRole('status')).toContainText('0/4')
+  await expect(cards.nth(1)).not.toContainText('Đáp án là “goes”')
+})

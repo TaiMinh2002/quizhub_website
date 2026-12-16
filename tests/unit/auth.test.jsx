@@ -2,7 +2,11 @@ import { StrictMode } from 'react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  QueryClient,
+  QueryClientProvider,
+  QueryObserver,
+} from '@tanstack/react-query'
 import { AuthContext, useAuth } from '../../src/features/auth/authContext'
 import { RequireAuth } from '../../src/features/auth/RequireAuth'
 import { AuthProvider } from '../../src/features/auth/AuthProvider'
@@ -48,6 +52,7 @@ describe('safe OAuth return path', () => {
     'javascript:alert(1)',
     '/login',
     '/register',
+    '/forgot-password',
     '/auth/callback',
     '/\nevil',
   ])('rejects %s', (path) => {
@@ -130,7 +135,18 @@ it('clears cache on account changes, ignores late profiles and clears on logout'
   act(() => mocks.callback('SIGNED_IN', { user: { id: 'A' } }))
   expect(client.getQueryData(['private', 'A'])).toBeUndefined()
   await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(1))
+  const detailKey = ['quiz-detail', 'quiz-1', 'A']
+  const detail = new QueryObserver(client, {
+    queryKey: detailKey,
+    queryFn: async () => ({ remaining_attempts: 1 }),
+    initialData: { remaining_attempts: 1 },
+    staleTime: Infinity,
+  })
+  const unsubscribe = detail.subscribe(() => {})
+  expect(client.getQueryData(detailKey)).toEqual({ remaining_attempts: 1 })
   act(() => mocks.callback('SIGNED_IN', { user: { id: 'B' } }))
+  expect(client.getQueryData(detailKey)).toBeUndefined()
+  unsubscribe()
   await screen.findByText('User B')
   await act(async () =>
     resolveA({ data: { id: 'A', display_name: 'User A' }, error: null }),

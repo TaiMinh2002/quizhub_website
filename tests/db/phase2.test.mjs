@@ -84,7 +84,7 @@ test('Phase 2 owner authoring, validation, snapshots, catalog, codes and committ
       await db.query('insert into auth.users(id) values($1)', [id])
     const subjects = (
       await db.query(
-        "select id,slug from public.subjects where slug in ('tieng-anh','toan-hoc','java')",
+        "select id,slug from public.subjects where slug in ('tieng-anh','toan-hoc','triet-hoc')",
       )
     ).rows
     async function identity(role, id = '') {

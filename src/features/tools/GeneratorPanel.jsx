@@ -71,7 +71,7 @@ export function GeneratorPanel({
           ),
         )}
       </div>
-      <fieldset>
+      <fieldset className="generator-topics">
         <legend>Giới hạn chủ đề (không chọn = tất cả)</legend>
         {topics.map((t) => (
           <label className="checkbox-label" key={t.id}>

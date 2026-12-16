@@ -165,20 +165,36 @@ export async function createTemplate() {
   return book.xlsx.writeBuffer()
 }
 export async function exportWorkbook(columns, rows, title = 'Results') {
-  const book = new ExcelJS.Workbook(),
-    sheet = book.addWorksheet(title)
-  sheet.addRow(columns)
-  rows.forEach((row) =>
-    sheet.addRow(
-      row.map((value) =>
-        typeof value === 'number' ? value : safeExportText(value),
+  return exportWorkbookSheets([{ columns, rows, title }])
+}
+export async function exportWorkbookSheets(sheets) {
+  const book = new ExcelJS.Workbook()
+  for (const {
+    title,
+    columns,
+    rows,
+    headerRows = [1],
+    columnFormats = {},
+  } of sheets) {
+    const sheet = book.addWorksheet(title)
+    sheet.addRow(columns)
+    rows.forEach((row) =>
+      sheet.addRow(
+        row.map((value) =>
+          typeof value === 'number' ? value : safeExportText(value),
+        ),
       ),
-    ),
-  )
-  sheet.columns.forEach((column) => {
-    column.width = 24
-  })
-  sheet.getRow(1).font = { bold: true }
+    )
+    sheet.columns.forEach((column) => {
+      column.width = 24
+    })
+    for (const rowNumber of headerRows) {
+      sheet.getRow(rowNumber).font = { bold: true }
+    }
+    for (const [column, format] of Object.entries(columnFormats)) {
+      sheet.getColumn(Number(column)).numFmt = format
+    }
+  }
   return book.xlsx.writeBuffer()
 }
 export function downloadWorkbook(buffer, filename) {

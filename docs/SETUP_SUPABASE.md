@@ -1,6 +1,6 @@
 # Thiết lập Supabase hosted — email/mật khẩu
 
-QuizHub chạy frontend React/Vite với Supabase hosted. Không cần Docker hoặc Supabase CLI. Repository giữ `supabase/migrations/` và `supabase/seed.sql` làm nguồn schema/RPC/RLS; cấu hình stack local đã được loại bỏ. Lịch sử kiểm thử local nằm trong IMPLEMENTATION_STATUS.md.
+QuizHub chạy frontend React/Vite với Supabase hosted. Không cần Docker hoặc Supabase CLI. Repository giữ `supabase/migrations/`, `supabase/seed.sql` và `supabase/study_paths.sql` làm nguồn schema/RPC/RLS; cấu hình stack local đã được loại bỏ. Lịch sử kiểm thử local nằm trong IMPLEMENTATION_STATUS.md.
 
 ## 1. Lấy Project URL và publishable key
 
@@ -18,16 +18,34 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_KEY
 
 ## 2. Cài schema trước khi tạo user
 
-**Project trống chỉ có URL/key chưa đủ:** QuizHub cần 7 migration, trigger tạo profile, RPC và taxonomy seed.
+**Project trống chỉ có URL/key chưa đủ:** QuizHub cần 23 migration, trigger tạo profile, RPC và taxonomy seed.
 
 ```bash
 npm ci
 npm run db:bundle
 ```
 
-Lệnh chỉ tạo `artifacts/hosted-bootstrap.sql`, không kết nối hoặc sửa database. Trong **SQL Editor** của đúng project hosted được cho phép, mở query mới, dán nội dung file, review rồi Run **một lần**. File có 7 migration theo thứ tự + seed trong một transaction, từ chối khi đã có `public.profiles` hoặc Auth users. Nếu project đã có dữ liệu/user hoặc schema chạy dở, dừng để rà soát, không reset/xóa dữ liệu hoặc chạy bundle lặp lại. Nếu báo lỗi, lưu thông báo lỗi và kiểm tra transaction rollback trước khi thử lại.
+Lệnh tạo hai tệp SQL trên máy, không kết nối cơ sở dữ liệu. Dùng `artifacts/hosted-bootstrap.sql` cho dự án trống. Trong **SQL Editor** của đúng project hosted được cho phép, mở query mới, dán nội dung file, review rồi Run **một lần**. File có 23 migration theo thứ tự + seed trong một transaction, từ chối khi đã có `public.profiles` hoặc Auth users. Nếu project đã có dữ liệu/user hoặc schema chạy dở, dừng để rà soát, không reset/xóa dữ liệu hoặc chạy bundle lặp lại. Nếu báo lỗi, lưu thông báo lỗi và kiểm tra transaction rollback trước khi thử lại.
 
 Đây là cài mới schema, không chuyển user, bank, đề mẫu hoặc kết quả từ stack local cũ. Không expose schema `private` qua Data API. File bundle không chứa tài khoản, mật khẩu hoặc answer key của đề mẫu. Thay đổi schema về sau dùng migration mới, không dùng lại bundle khởi tạo.
+
+### Bổ sung danh mục trên project đã cài QuizHub
+
+Khi được chủ dự án cho phép, mở SQL Editor của đúng project và chạy riêng [supabase/seed.sql](../supabase/seed.sql) trong một giao dịch (`begin;` trước nội dung tệp, `commit;` sau cùng). Không chạy lại `hosted-bootstrap.sql`. Tệp chỉ thêm lĩnh vực, môn và chủ đề còn thiếu theo slug. Mục đã có giữ nguyên ID, tên, mô tả và trạng thái ẩn. Nếu từng đổi slug, kiểm tra trước để tránh tạo thêm mục trùng tên.
+
+Riêng seed cơ sở có 3 lĩnh vực, 12 môn và 36 chủ đề. Tải lại `/explore` để tìm theo tên môn, chẳng hạn nhập `triet hoc`. Số mục công khai có thể khác nếu quản trị viên đã thêm hoặc ẩn nội dung. Việc thêm môn không tạo đề hoặc câu hỏi.
+
+Để thu gọn bản cũ có 50 môn, sau khi được chủ dự án cho phép, chạy [retire-expanded-catalog.sql](../supabase/retire-expanded-catalog.sql) ngay sau seed trong cùng giao dịch, trước `commit;`. Tệp này chỉ dành cho lần chuyển đổi. Kiểm tra trước các slug nếu đã tùy chỉnh danh mục. Tệp ngừng hiển thị 39 môn và 5 lĩnh vực cũ, ghi nhật ký và giữ các tham chiếu trong dữ liệu đã tạo. Chủ đề ẩn theo môn. Quản trị viên có thể kích hoạt lại lĩnh vực và môn nếu cần.
+
+### Nâng cấp lộ trình cho dự án đã cài 7 migration
+
+Sau khi xác nhận đúng dự án có 12 môn cơ sở và được chủ dự án cho phép, chạy một lần tệp `artifacts/quizhub-study-paths.sql` do `npm run db:bundle` tạo ra. Tệp gồm migration thứ 8 và [dữ liệu lộ trình](../supabase/study_paths.sql) trong một giao dịch. Bản nâng cấp kiểm tra đủ 125 lộ trình và 1.222 liên kết trước khi commit. Không chạy lại nếu đã có bảng `private.study_paths` hoặc đã cài mới bằng gói bootstrap.
+
+Xem [lộ trình ôn tập](STUDY_PATHS.md) và kiểm tra `/subjects/toan-hoc?path=lop-9` cùng `/subjects/tieng-nhat?path=n5`. Khi đủ 12 môn mặc định, có 1.066 chủ đề công khai, trong đó 1.031 chủ đề thuộc lộ trình. Không tạo đề hoặc câu hỏi.
+
+### Nâng cấp tìm kiếm đề không dấu
+
+Với project đã cài 22 migration, áp dụng riêng [migration tìm kiếm](../supabase/migrations/20261216080000_accent_insensitive_quiz_search.sql) trong một giao dịch sau khi được chủ dự án cho phép. Sau đó kiểm tra cùng một đề bằng từ khóa có dấu và không dấu trong **Khám phá** và trong một lộ trình học.
 
 ## 3. Bật tự đăng ký và đăng nhập email
 
@@ -37,7 +55,9 @@ Lệnh chỉ tạo `artifacts/hosted-bootstrap.sql`, không kết nối hoặc s
 4. Nếu policy hosted không yêu cầu confirmation, API có thể trả session ngay; QuizHub tải profile và đưa người dùng về trang đích. Ứng dụng không tự tắt confirmation hoặc thay đổi policy Dashboard.
 5. Trigger schema tạo profile `member/active` khi có Auth user mới. Form chỉ gửi `full_name`, không gửi role/status; người đăng ký không có quyền admin. Cài schema **trước** khi mở cho user đăng ký.
 
-Form có tên hiển thị2–50 ký tự, email, password tối thiểu8 ký tự và xác nhận password; chính sách mật khẩu mạnh hơn do Supabase quyết định. Password không trim/log/lưu vào bảng nghiệp vụ. Email lỗi/trùng/đang chờ confirm không được dùng để khẳng định danh tính tài khoản. Chưa có UI quên/đổi mật khẩu.
+Form có tên hiển thị2–50 ký tự, email, password tối thiểu8 ký tự và xác nhận password; chính sách mật khẩu mạnh hơn do Supabase quyết định. Password không trim/log/lưu vào bảng nghiệp vụ. Email lỗi/trùng/đang chờ confirm không được dùng để khẳng định danh tính tài khoản.
+
+Luồng quên mật khẩu cũng dùng redirect `/auth/callback`. Giữ liên kết xác nhận của Supabase trong mẫu email **Reset password** để liên kết đi qua PKCE. Kiểm tra gửi nhận thư qua SMTP và mở liên kết trong cùng trình duyệt dùng để yêu cầu. **Hồ sơ → Đổi mật khẩu** gửi mật khẩu hiện tại để Supabase kiểm tra. Khi chính sách Auth yêu cầu xác thực lại, giao diện cho phép gửi và nhập mã xác minh. Xem [hướng dẫn Supabase Auth](https://supabase.com/docs/guides/auth/passwords).
 
 User Google ở database cũ không tự chuyển hoặc có password trên project mới. Không cần Google Cloud/client/callback provider để đăng ký bằng email. Bước cấp admin đầu tiên là thao tác quản trị riêng sau khi chủ dự án tự đăng ký, không áp cho người dùng thông thường.
 
@@ -86,6 +106,6 @@ Reload ứng dụng sau khi cấp quyền. Các thay đổi role/status tiếp t
 | Email chưa xác nhận | Trạng thái xác nhận trong Authentication → Users |
 | `PROFILE_MISSING` / RPC không tồn tại | Schema đã áp trước khi tạo user chưa; không tắt profile guard |
 | `check:hosted` HTTP401/403 | Publishable key có thuộc đúng project và project đang hoạt động không |
-| Taxonomy lỗi/rỗng | 7 migration/seed, public grants/RLS và schema cache |
+| Taxonomy lỗi/rỗng | 23 migration/seed, public grants/RLS và schema cache |
 
 Nguồn: [React quickstart / Connect](https://supabase.com/docs/guides/getting-started/quickstarts/reactjs), [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [password authentication](https://supabase.com/docs/guides/auth/passwords).

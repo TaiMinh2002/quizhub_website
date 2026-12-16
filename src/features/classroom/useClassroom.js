@@ -3,12 +3,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/authContext'
 import { classroomRpc } from './api'
 import { errorMessage } from '../../lib/errors'
-export function useClassroomQuery(name, params = {}, enabled = true) {
+export function useClassroomQuery(
+  name,
+  params = {},
+  enabled = true,
+  placeholderData,
+) {
   const { profile } = useAuth()
   return useQuery({
     queryKey: ['classroom', profile.id, name, params],
     queryFn: () => classroomRpc(name, params),
     enabled,
+    placeholderData,
     staleTime: 0,
     refetchOnWindowFocus: true,
   })
@@ -33,10 +39,30 @@ export function useClassroomAction() {
       return { ok: true, data }
     } catch (error) {
       setMessage(errorMessage(error))
-      return { ok: false }
+      return { ok: false, error }
     } finally {
       setBusy(false)
     }
   }
   return { run, busy, message, setMessage }
+}
+
+// Search and sorting cover the entire class (100 retained assignments, 50 per RPC).
+export function useClassAssignments(classId) {
+  const { profile } = useAuth()
+  return useQuery({
+    queryKey: ['classroom', profile.id, 'list_class_assignments', classId],
+    queryFn: async () => {
+      const load = (offset) =>
+        classroomRpc('list_class_assignments', {
+          p_class_id: classId,
+          p_limit: 50,
+          p_offset: offset,
+        })
+      const first = await load(0)
+      return first.length === 50 ? first.concat(await load(50)) : first
+    },
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  })
 }

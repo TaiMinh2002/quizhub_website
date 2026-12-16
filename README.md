@@ -7,7 +7,7 @@ Nền tảng tạo đề và làm bài bằng React/Vite và **Supabase hosted**
 1. Trong Supabase Dashboard của project, lấy **Project URL** ở **Connect** và **publishable key** (`sb_publishable_…`) ở **Settings → API Keys**.
 2. Điền hai biến trong `.env.local` theo `.env.example`. Chỉ dùng thông tin public, không đặt secret/service-role key vào `VITE_`.
 3. Chạy `npm ci` và `npm run db:bundle`. Review `artifacts/hosted-bootstrap.sql`, chạy một lần trong SQL Editor của **project trống được cho phép**, trước khi tạo Auth users.
-4. Bật Email provider và Allow new users to sign up trong Authentication. Người dùng tự đăng ký tại `/register`, xác nhận email theo policy rồi đăng nhập tại `/login`; không cần admin tạo từng tài khoản. Cấu hình redirect/email delivery theo hướng dẫn setup. Chưa có quên/đổi mật khẩu.
+4. Bật Email provider và Allow new users to sign up trong Authentication. Người dùng tự đăng ký tại `/register`, xác nhận email theo policy rồi đăng nhập tại `/login`. `/forgot-password` gửi liên kết đặt lại mật khẩu. Người đã đăng nhập có thể đổi mật khẩu trong hồ sơ. Cấu hình redirect và SMTP theo hướng dẫn setup.
 5. Chạy `npm run check:hosted`, rồi `npm run dev`. Mở URL Vite in ra và vào `/login`.
 
 Chi tiết từng bước, cấp admin đầu tiên và xử lý lỗi tại [SETUP_SUPABASE.md](docs/SETUP_SUPABASE.md). Thay URL/key không tự cài bảng/RPC hoặc chuyển dữ liệu cũ.

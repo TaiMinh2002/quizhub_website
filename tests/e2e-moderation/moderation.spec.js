@@ -133,6 +133,8 @@ async function fixture(page, review = false) {
     else if (name === 'list_moderation_audit') data = state.audit
     else if (name === 'finalize_moderated_quiz')
       data = { finalized: 1, pending_finalization: 0 }
+    else if (name === 'list_student_notifications')
+      data = { unread_count: 0, total: 0, items: [] }
     else throw new Error(`Unexpected moderation RPC ${name}`)
     return route.fulfill({
       status: 200,

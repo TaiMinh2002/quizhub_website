@@ -1,14 +1,14 @@
+import { SubjectOptions } from '../catalog/SubjectOptions'
+import { StudyHeader, StudyEmpty } from '../../components/layout/StudyUI'
+import { Pager } from '../community/QueryState'
+import { ChevronRight, FolderOpen, Library, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { getTaxonomy } from '../catalog/api'
 import { rpc } from '../../lib/rpc'
 import { Button } from '../../components/ui/Button'
-import {
-  ErrorState,
-  Skeleton,
-  EmptyState,
-} from '../../components/feedback/States'
+import { ErrorState, Skeleton } from '../../components/feedback/States'
 import { errorMessage } from '../../lib/errors'
 import { useCreatorQuery, useCreatorAction } from './useCreator'
 export default function BanksPage() {
@@ -43,11 +43,17 @@ export default function BanksPage() {
   }
   return (
     <section>
-      <p className="eyebrow">KHÔNG GIAN TÁC GIẢ</p>
-      <h1>Ngân hàng câu hỏi</h1>
-      <div className="taxonomy-grid">
-        <form className="form-panel" onSubmit={create}>
-          <h2>Tạo ngân hàng</h2>
+      <StudyHeader
+        art="banks"
+        title="Ngân hàng câu hỏi"
+        description="Sắp xếp câu hỏi theo môn học để dùng lại trong nhiều đề thi."
+      />
+      <div className="banks-grid">
+        <form className="study-panel bank-form" onSubmit={create}>
+          <h2>
+            <Library />
+            Tạo ngân hàng
+          </h2>
           {taxonomy.isError && (
             <ErrorState
               message={errorMessage(taxonomy.error)}
@@ -60,6 +66,7 @@ export default function BanksPage() {
               required
               minLength={2}
               maxLength={150}
+              placeholder="Ví dụ: Đại số lớp 10"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
             />
@@ -72,26 +79,26 @@ export default function BanksPage() {
               onChange={(event) => setSubject(event.target.value)}
             >
               <option value="">Chọn môn học</option>
-              {taxonomy.data?.subjects.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
+              <SubjectOptions taxonomy={taxonomy.data} />
             </select>
           </label>
           <label>
             Mô tả
             <textarea
               maxLength={1000}
+              placeholder="Nội dung hoặc mục tiêu ôn tập"
+              rows={3}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
             />
           </label>
           <Button disabled={action.busy || !taxonomy.data}>
-            Tạo ngân hàng
+            <Plus size={17} /> Tạo ngân hàng
           </Button>
+          <p role="status">{action.message}</p>
         </form>
-        <div>
+        <div className="bank-list">
+          <h2>Kho của bạn</h2>
           <label className="checkbox-label">
             <input
               type="checkbox"
@@ -111,45 +118,46 @@ export default function BanksPage() {
               onRetry={() => query.refetch()}
             />
           ) : !query.data.length ? (
-            <EmptyState title="Chưa có ngân hàng">
-              Tạo ngân hàng đầu tiên để bắt đầu soạn câu hỏi.
-            </EmptyState>
+            <StudyEmpty
+              icon={FolderOpen}
+              title={
+                archived ? 'Chưa có ngân hàng đã lưu trữ' : 'Chưa có ngân hàng'
+              }
+            >
+              {!archived && (
+                <p>Tạo ngân hàng đầu tiên để bắt đầu soạn câu hỏi.</p>
+              )}
+            </StudyEmpty>
           ) : (
             query.data.map((bank) => (
-              <article className="list-card" key={bank.id}>
-                <h2>
-                  <Link to={`/creator/banks/${bank.id}`}>{bank.title}</Link>
-                </h2>
-                <p>{bank.description}</p>
-                <span>
-                  {
-                    taxonomy.data?.subjects.find(
-                      (subject) => subject.id === bank.subject_id,
-                    )?.name
-                  }
+              <article className="study-panel bank-row" key={bank.id}>
+                <span className="study-icon">
+                  <FolderOpen size={22} />
                 </span>
+                <div>
+                  <h2>
+                    <Link to={`/creator/banks/${bank.id}`}>{bank.title}</Link>
+                  </h2>
+                  <p>{bank.description}</p>
+                  <span>
+                    {
+                      taxonomy.data?.subjects.find(
+                        (subject) => subject.id === bank.subject_id,
+                      )?.name
+                    }
+                  </span>
+                </div>
+                <ChevronRight size={18} />
               </article>
             ))
           )}
-          <div className="hero-actions">
-            <Button
-              variant="secondary"
-              disabled={page === 0}
-              onClick={() => setPage(page - 1)}
-            >
-              Trang trước
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={!query.data || query.data.length < 24}
-              onClick={() => setPage(page + 1)}
-            >
-              Trang sau
-            </Button>
-          </div>
+          <Pager
+            page={page}
+            setPage={setPage}
+            count={query.data?.length ?? 0}
+          />
         </div>
       </div>
-      <p role="status">{action.message}</p>
     </section>
   )
 }

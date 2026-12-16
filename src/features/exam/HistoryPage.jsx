@@ -1,3 +1,13 @@
+import { SubjectOptions } from '../catalog/SubjectOptions'
+import { StudyHeader, StudyEmpty } from '../../components/layout/StudyUI'
+import {
+  CalendarDays,
+  Download,
+  FileCheck2,
+  History,
+  RotateCcw,
+} from 'lucide-react'
+import { Pager } from '../community/QueryState'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -6,11 +16,7 @@ import { rpc } from '../../lib/rpc'
 import { errorMessage } from '../../lib/errors'
 import { getTaxonomy } from '../catalog/api'
 import { Button } from '../../components/ui/Button'
-import {
-  EmptyState,
-  ErrorState,
-  Skeleton,
-} from '../../components/feedback/States'
+import { ErrorState, Skeleton } from '../../components/feedback/States'
 export default function HistoryPage() {
   const { profile } = useAuth(),
     [page, setPage] = useState(0)
@@ -81,64 +87,98 @@ export default function HistoryPage() {
   })
   return (
     <section>
-      <h1>Lịch sử làm bài</h1>
-      <div className="field-grid">
-        <label>
-          Trạng thái
-          <select
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value)
-              setPage(0)
-            }}
-          >
-            <option value="">Tất cả</option>
-            <option value="in_progress">Đang làm</option>
-            <option value="submitted">Đã nộp</option>
-            <option value="expired">Hết hạn</option>
-          </select>
-        </label>
-        <label>
-          Môn học
-          <select
-            value={subject}
-            onChange={(e) => {
-              setSubject(e.target.value)
-              setPage(0)
-            }}
-          >
-            <option value="">Tất cả môn</option>
-            {taxonomy.data?.subjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Từ ngày (GMT+7)
-          <input
-            type="date"
-            max={to || undefined}
-            value={from}
-            onChange={(e) => {
-              setFrom(e.target.value)
-              setPage(0)
-            }}
-          />
-        </label>
-        <label>
-          Đến ngày (GMT+7, gồm cả ngày)
-          <input
-            type="date"
-            min={from || undefined}
-            value={to}
-            onChange={(e) => {
-              setTo(e.target.value)
-              setPage(0)
-            }}
-          />
-        </label>
+      <StudyHeader
+        art="history"
+        title="Lịch sử làm bài"
+        description="Tiếp tục bài đang làm hoặc xem kết quả của những lần thi trước."
+      >
+        <Button
+          variant="secondary"
+          disabled={exporting || query.isError}
+          onClick={download}
+        >
+          <Download size={17} />
+          {exporting ? 'Đang xuất…' : 'Xuất lịch sử .xlsx'}
+        </Button>
+      </StudyHeader>
+      <div className="study-panel filter-panel">
+        <div className="panel-head">
+          <h2>
+            <CalendarDays />
+            Lọc lịch sử
+          </h2>
+          {filtered && (
+            <button
+              type="button"
+              className="reset-link"
+              onClick={() => {
+                setPage(0)
+                setStatus('')
+                setSubject('')
+                setFrom('')
+                setTo('')
+              }}
+            >
+              <RotateCcw size={15} />
+              Xóa bộ lọc
+            </button>
+          )}
+        </div>
+        <div className="field-grid">
+          <label>
+            Trạng thái
+            <select
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value)
+                setPage(0)
+              }}
+            >
+              <option value="">Tất cả</option>
+              <option value="in_progress">Đang làm</option>
+              <option value="submitted">Đã nộp</option>
+              <option value="expired">Hết hạn</option>
+            </select>
+          </label>
+          <label>
+            Môn học
+            <select
+              value={subject}
+              onChange={(e) => {
+                setSubject(e.target.value)
+                setPage(0)
+              }}
+            >
+              <option value="">Tất cả môn</option>
+              <SubjectOptions taxonomy={taxonomy.data} />
+            </select>
+          </label>
+          <label>
+            Từ ngày (GMT+7)
+            <input
+              type="date"
+              max={to || undefined}
+              value={from}
+              onChange={(e) => {
+                setFrom(e.target.value)
+                setPage(0)
+              }}
+            />
+          </label>
+          <label>
+            Đến ngày (GMT+7)
+            <input
+              aria-label="Đến ngày (GMT+7, gồm cả ngày)"
+              type="date"
+              min={from || undefined}
+              value={to}
+              onChange={(e) => {
+                setTo(e.target.value)
+                setPage(0)
+              }}
+            />
+          </label>
+        </div>
       </div>
       {taxonomy.isError && (
         <p role="alert">
@@ -146,13 +186,6 @@ export default function HistoryPage() {
           <button onClick={() => taxonomy.refetch()}>Thử lại</button>
         </p>
       )}
-      <button
-        className="button button-secondary"
-        disabled={exporting || query.isError}
-        onClick={download}
-      >
-        Xuất lịch sử .xlsx
-      </button>
       <p role="status">{message}</p>
       {query.isPending ? (
         <Skeleton />
@@ -175,24 +208,52 @@ export default function HistoryPage() {
             </p>
           )}
           {!query.data.items.length ? (
-            <EmptyState title="Chưa có lượt thi">
-              Khám phá một đề công khai để bắt đầu.
-            </EmptyState>
+            <StudyEmpty
+              icon={History}
+              title={
+                filtered ? 'Không có lượt thi phù hợp' : 'Chưa có lượt thi'
+              }
+            >
+              {filtered ? (
+                <p>Thử đổi môn học, trạng thái hoặc khoảng ngày.</p>
+              ) : (
+                <Link className="button" to="/explore">
+                  Khám phá đề thi
+                </Link>
+              )}
+            </StudyEmpty>
           ) : (
             query.data.items.map((item) => (
-              <article className="list-card" key={item.attempt_id}>
-                <h2>{item.title}</h2>
-                {item.assignment_id && <p>Bài được giao trong lớp</p>}
-                <p>
-                  {new Date(item.started_at).toLocaleString('vi-VN')} ·{' '}
+              <article
+                className="study-panel history-row"
+                key={item.attempt_id}
+              >
+                <span className="study-icon">
+                  <FileCheck2 size={21} />
+                </span>
+                <div>
+                  <h2>{item.title}</h2>
+                  {item.assignment_id && <p>Bài được giao trong lớp</p>}
+                  <p>{new Date(item.started_at).toLocaleString('vi-VN')}</p>
+                </div>
+                <span
+                  className="study-tag"
+                  data-tone={
+                    item.status === 'submitted'
+                      ? 'green'
+                      : item.status === 'expired'
+                        ? 'orange'
+                        : 'blue'
+                  }
+                >
                   {item.status === 'in_progress'
                     ? 'Đang làm'
                     : item.status === 'submitted'
                       ? 'Đã nộp'
                       : 'Đã hết hạn'}
-                </p>
+                </span>
                 {item.score_10 !== null && (
-                  <p>Điểm: {Number(item.score_10).toFixed(2)}/10</p>
+                  <strong>Điểm: {Number(item.score_10).toFixed(2)}/10</strong>
                 )}
                 <Link
                   className="button button-secondary"
@@ -205,22 +266,11 @@ export default function HistoryPage() {
           )}
         </>
       )}
-      <div className="hero-actions">
-        <Button
-          variant="secondary"
-          disabled={!page}
-          onClick={() => setPage(page - 1)}
-        >
-          Trang trước
-        </Button>
-        <Button
-          variant="secondary"
-          disabled={!query.data || query.data.items.length < 24}
-          onClick={() => setPage(page + 1)}
-        >
-          Trang sau
-        </Button>
-      </div>
+      <Pager
+        page={page}
+        setPage={setPage}
+        count={query.data?.items.length ?? 0}
+      />
     </section>
   )
 }

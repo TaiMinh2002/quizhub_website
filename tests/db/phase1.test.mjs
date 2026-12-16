@@ -27,7 +27,17 @@ test('Phase 1 migrations, profiles, grants, RPC authorization and taxonomy', asy
       'utf8',
     )
     await db.exec(seed)
+    const original = (
+      await db.query(
+        "update public.subjects set name='Toán', description='Tùy chỉnh' where slug='toan-hoc' returning *",
+      )
+    ).rows[0]
     await db.exec(seed)
+    assert.deepEqual(
+      (await db.query("select * from public.subjects where slug='toan-hoc'"))
+        .rows,
+      [original],
+    )
     const admin = '00000000-0000-4000-8000-000000000001'
     const member = '00000000-0000-4000-8000-000000000002'
     const other = '00000000-0000-4000-8000-000000000003'
@@ -42,12 +52,43 @@ test('Phase 1 migrations, profiles, grants, RPC authorization and taxonomy', asy
           'select count(*)::integer as count from public.categories',
         )
       ).rows[0].count,
-      4,
+      3,
     )
     assert.equal(
       (await db.query('select role from public.profiles where id=$1', [member]))
         .rows[0].role,
       'member',
+    )
+    // Simulate an upgrade from the larger catalog, including a retired subject
+    // within a category that remains visible.
+    await db.exec(`
+      insert into public.categories(name,slug) values ('Tin học','cong-nghe-thong-tin');
+      insert into public.subjects(category_id,name,slug)
+        select id,'Tiếng Đức','tieng-duc' from public.categories where slug='ngoai-ngu';
+      insert into public.topics(subject_id,name,slug)
+        select id,'Ngữ pháp','ngu-phap' from public.subjects where slug='tieng-duc';
+    `)
+    const retire = await readFile(
+      new URL('../../supabase/retire-expanded-catalog.sql', import.meta.url),
+      'utf8',
+    )
+    await db.exec(retire)
+    await db.exec(retire)
+    assert.equal(
+      (
+        await db.query(
+          "select id from private.audit_logs where action='deactivate_taxonomy'",
+        )
+      ).rows.length,
+      2,
+    )
+    assert.equal(
+      (
+        await db.query(
+          "select is_active from public.subjects where slug='tieng-duc'",
+        )
+      ).rows[0].is_active,
+      false,
     )
     await db.query("update public.profiles set role='admin' where id=$1", [
       admin,
@@ -68,9 +109,32 @@ test('Phase 1 migrations, profiles, grants, RPC authorization and taxonomy', asy
     }
     await identity('anon')
     assert.equal(
-      (await db.query('select * from public.categories')).rows.length,
-      4,
+      (await db.query('select id from public.topics')).rows.length,
+      36,
     )
+    const catalog = (
+      await db.query(`select c.slug as category, s.slug as subject,
+       count(t.id)::integer as topics
+       from public.categories c
+       left join public.subjects s on s.category_id=c.id
+       left join public.topics t on t.subject_id=s.id
+       group by c.slug,s.slug`)
+    ).rows
+    assert.equal(new Set(catalog.map((item) => item.category)).size, 3)
+    assert.equal(catalog.length, 12)
+    for (const item of catalog) assert.equal(item.topics, 3, item.subject)
+    for (const [category, subjects] of Object.entries({
+      'ngoai-ngu': ['tieng-anh', 'tieng-trung', 'tieng-nhat', 'tieng-han'],
+      'khoa-hoc-tu-nhien': ['toan-hoc', 'vat-ly', 'hoa-hoc', 'sinh-hoc'],
+      'khoa-hoc-xa-hoi': ['ngu-van', 'lich-su', 'dia-ly', 'triet-hoc'],
+    })) {
+      for (const subject of subjects)
+        assert.equal(
+          catalog.find((item) => item.subject === subject)?.category,
+          category,
+          subject,
+        )
+    }
     await denied('select * from public.profiles')
     await denied('select public.get_my_profile()')
     await denied('select * from private.audit_logs')

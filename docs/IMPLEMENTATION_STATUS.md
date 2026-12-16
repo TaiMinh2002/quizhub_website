@@ -1,6 +1,228 @@
 # Trạng thái triển khai
 
-Cập nhật: 13/12/2026. Nguồn yêu cầu: [QUIZHUB_PROJECT_PLAN.md](../QUIZHUB_PROJECT_PLAN.md). Chỉ ghi pass cho kiểm thử đã chạy.
+Cập nhật: 16/12/2026. Nguồn yêu cầu: [QUIZHUB_PROJECT_PLAN.md](../QUIZHUB_PROJECT_PLAN.md). Chỉ ghi pass cho kiểm thử đã chạy.
+
+## Tìm đề không dấu, demo và mật khẩu — 16/12/2026
+
+- [Migration tìm đề](../supabase/migrations/20261216080000_accent_insensitive_quiz_search.sql) cho tìm theo một phần tên hoặc mô tả có dấu hay không dấu trong danh mục công khai và lộ trình. Kiểm thử SQL đối chiếu chữ hoa, dấu Unicode tổ hợp, khoảng trắng, bộ lọc chủ đề và đề chia sẻ bằng mã. Gói cài mới có 23 migration và chạy đạt trên PGlite trống.
+- `/demo` có 4 câu mẫu tự biên soạn, mở từ nút **Làm bài thử** trên trang chủ. Khách có thể xem điểm, lời giải và làm lại. Câu trả lời và điểm chỉ tồn tại trong trang demo, độc lập với lượt thi Supabase.
+- `/forgot-password` gửi liên kết qua Supabase Auth. `/auth/callback` chỉ mở form đặt lại mật khẩu sau khi SDK xác minh luồng PKCE khôi phục. Hồ sơ cho đổi mật khẩu bằng mật khẩu hiện tại và hỗ trợ mã xác minh theo chính sách Auth. Ca Playwright dùng SDK thật với HTTP fixtures cho yêu cầu gửi thư, liên kết hợp lệ hoặc hết hạn, đổi mật khẩu và xác minh qua mã.
+- Đạt `lint`, 70 ca Vitest, 25 ca SQL/PGlite, 6 ca kiểm tra cấu hình, 1 ca query plan, `build`, `check:build`, `db:bundle` và `git diff --check`. Cả 111 ca Playwright đạt gồm nền tảng (6), soạn đề và tài khoản (26), phòng thi (20), công cụ (16), lớp học (22), kiểm duyệt (12) và bản build (9). Gói Excel tải khi cần vẫn có cảnh báo kích thước khi build.
+- Đã áp riêng migration `20261216080000` trên Supabase production trong một giao dịch. Kiểm tra chuỗi tiếng Việt, quyền truy cập công khai và đối chiếu `Nghe hiểu` với `Nghe hieu` trước khi commit. Đã triển khai bản build đã kiểm tra lên nhánh `main` của [Cloudflare Pages](https://3601eb7b.quizhub-taiminh.pages.dev) và xác nhận [URL chính thức](https://quizhub-taiminh.pages.dev) phục vụ đúng bản build.
+- Chromium trên website thật xác nhận `Nghe hiểu` và `Nghe hieu` trả cùng 24 đề ở trang đầu. Lộ trình Toán 9 trả cùng 4 đề khi nhập `Toán` hoặc `Toan`. Khách mở `/demo` trực tiếp, tải lại trang, nộp đạt 3/4 rồi làm lại mà không tạo lượt thi chính thức. Trang demo và form quên mật khẩu vừa màn hình 360 px. Callback lỗi hiển thị liên kết yêu cầu lại.
+- Đã gửi một yêu cầu đặt lại mật khẩu từ URL chính thức trên Chrome đến địa chỉ do chủ dự án chỉ định. Chủ dự án xác nhận đã nhận thư và đặt lại mật khẩu thành công trên website thật.
+
+## Rà soát tính năng và hồi quy — 16/12/2026
+
+- Đối chiếu các route, luồng frontend và RPC trong working tree hiện tại với kế hoạch. Các nhóm chính đã có code gồm tài khoản email/mật khẩu, kho đề và lộ trình, soạn đề và chia sẻ bằng mã, phòng thi và chấm điểm, công cụ Excel, cộng đồng, lớp học, nhận xét và thông báo, quản trị và kiểm duyệt. Phần luyện nghe/nói được phục vụ từ kho đề đã nhập trên hosted.
+- Kết quả cục bộ đạt lint, 69 ca Vitest, 25 ca SQL/PGlite, 6 ca kiểm tra cấu hình, 1 ca query plan, build, `check:build` và `db:bundle`. Cả 103 ca Playwright đạt gồm nền tảng (4), soạn đề (20), phòng thi (20), công cụ (16), lớp học (22), kiểm duyệt (12) và bản build (9). Playwright cục bộ dùng HTTP fixtures hoặc môi trường cô lập. Gói Excel khoảng 932 kB trước gzip vẫn tải theo nhu cầu và còn cảnh báo kích thước khi build.
+- Gói cài mới gồm 22 migration chạy thành công trên PGlite trống với schema Auth và Storage mô phỏng. Kết quả có 3 lĩnh vực, 12 môn, 125 lộ trình, 2 bucket và 4 policy Storage. Gói khởi tạo có 0 đề. Kho đề mẫu và tệp audio cần được nhập riêng khi dựng một dự án mới.
+- Kiểm tra chỉ đọc trên [website công khai](https://quizhub-taiminh.pages.dev) bằng Chromium. Trang chủ, khám phá, phân trang, tìm kiếm có dấu, đường dẫn lộ trình, chi tiết đề, đăng ký và nhập mã tải được. Các đường dẫn soạn đề, lớp học và quản trị yêu cầu đăng nhập. Sáu trang công khai đã thử vừa màn hình 360 px. Trang chủ dùng HTTPS và có CSP. Danh mục trả 12 môn và 452 đề công khai qua 19 trang, gồm 450 đề luyện tập và 2 đề luyện nói.
+- Hai điểm xác nhận trên web thật. `/demo` trong kế hoạch hiển thị trang không tìm thấy. Ô tìm đề trả kết quả cho `Nghe hiểu` và trả 0 kết quả cho `Nghe hieu`. Ô tìm tên môn có xử lý bỏ dấu riêng. Giao diện tài khoản hiện chưa có luồng tự đặt lại hoặc đổi mật khẩu.
+- `check:hosted` đạt. Supabase cho phép đăng ký email và yêu cầu xác nhận email. Lượt rà soát này chưa gửi thư đăng ký, chưa thử bằng các tài khoản/role thật và chưa chạy đo tải hosted. Các lượt kiểm thử bằng tài khoản thật trước đó nằm ở các mục tương ứng bên dưới. Ghi nhận cũ về Docker, Google OAuth và hosting pending mô tả các mốc lịch sử.
+
+## Trang thống kê trong Excel bài nộp qua mã đề — 16/12/2026
+
+- Tệp Excel có trang đầu **Thống kê** gồm số lượt nộp, điểm trung bình, cao nhất, thấp nhất và tỷ lệ đúng từng câu theo phiên bản đề. Số liệu tính từ chính các lượt trong tệp, dùng điểm đã chốt của các lượt khớp bộ lọc. Điểm và tỷ lệ đúng được lưu dưới dạng số trong Excel.
+- Triển khai [bản Cloudflare Pages](https://151e68cb.quizhub-taiminh.pages.dev). Chromium desktop tải tệp trên web thật và đối chiếu với thống kê trên màn hình cho cả hai lượt thử và khi lọc theo tên, ngày, điểm còn một lượt. Hai lượt có trung bình 2,5/10 và tỷ lệ đúng hai câu 50% và 0%. Khi lọc còn lượt 5/10, tỷ lệ cập nhật thành 100% và 0%.
+- Đạt lint, 69 kiểm thử Vitest, 10 ca Playwright desktop soạn đề, 11 ca Playwright desktop lớp học, build, check:build và git diff --check.
+
+## Thống kê bài nộp qua mã đề — 16/12/2026
+
+- Mục **Thống kê bài nộp** hiển thị tổng lượt, điểm trung bình, cao nhất, thấp nhất và tỷ lệ đúng từng câu theo toàn bộ lượt khớp bộ lọc tên, ngày và điểm. Tỷ lệ đúng dùng thứ tự câu của từng phiên bản và bao gồm lượt bỏ trống câu trong mẫu số.
+- Áp dụng [migration thống kê](../supabase/migrations/20261216070000_code_submission_stats.sql) và triển khai [bản Cloudflare Pages](https://2a5e7605.quizhub-taiminh.pages.dev). Chromium desktop xác nhận hai lượt cũ có trung bình 2,5/10, cao nhất 5/10, thấp nhất 0/10, tỷ lệ đúng hai câu 50% và 0%. Lọc còn một lượt cho tỷ lệ 100% và 0%. Khoảng lọc không khớp hiện 0 lượt và không có điểm tổng hợp. RPC từ chối tài khoản học sinh.
+- Đạt lint, 69 kiểm thử Vitest, 25 kiểm thử SQL, 10 ca Playwright desktop soạn đề, build, check:build, db:bundle và git diff --check.
+
+## Khoảng điểm và thứ tự bài nộp qua mã đề — 16/12/2026
+
+- Chủ đề thi lọc theo khoảng điểm trên thang 10, gồm cả hai mốc, rồi sắp xếp tăng hoặc giảm theo điểm hoặc thời gian nộp. Excel dùng cùng bộ lọc và thứ tự, kể cả khi tải qua nhiều trang. Tệp có nhiều phiên bản thêm trang **Tổng hợp** để giữ thứ tự chung, với điểm từng câu trong trang của từng phiên bản.
+- Áp dụng [migration khoảng điểm và sắp xếp](../supabase/migrations/20261216060000_code_submission_sort.sql) và triển khai [bản Cloudflare Pages](https://5969f5d2.quizhub-taiminh.pages.dev). Chromium desktop trên web thật đối chiếu danh sách và tệp Excel ở cả bốn cách sắp xếp bằng hai lượt nộp thử cũ, xác nhận khoảng 0–0 và 4,50–5 bao gồm hai mốc và tài khoản học sinh bị từ chối.
+- Đạt lint, 69 kiểm thử Vitest, 25 kiểm thử SQL, 10 ca Playwright desktop soạn đề, build, check:build, db:bundle và git diff --check.
+
+## Lọc và xuất bài nộp qua mã đề — 16/12/2026
+
+- Chủ đề thi lọc các lượt đã nộp theo một phần tên học sinh có dấu hoặc không dấu và khoảng ngày theo giờ Việt Nam, gồm cả ngày cuối. Danh sách và Excel dùng cùng tiêu chí trên Supabase. Excel gồm mọi lượt phù hợp qua các trang và phiên bản đề.
+- Áp dụng [migration bộ lọc](../supabase/migrations/20261216050000_code_submission_filters.sql) và triển khai [bản Cloudflare Pages](https://9d2e9d1e.quizhub-taiminh.pages.dev). Chromium desktop trên web thật xác nhận bộ lọc tên không dấu và khoảng một ngày giữ đúng một trong hai lượt nộp cũ. Tệp Excel chứa đúng lượt đó với tổng điểm 5/10 và điểm từng câu 1 và 0. Khoảng ngày không có bài khóa nút xuất, xóa bộ lọc hiện lại hai lượt và RPC từ chối tài khoản học sinh.
+- Đạt lint, 69 kiểm thử Vitest, 24 kiểm thử SQL, 10 ca Playwright desktop soạn đề, build, check:build, db:bundle và git diff --check.
+
+## Xuất Excel bài nộp qua mã đề — 16/12/2026
+
+- Chủ đề thi bấm **Xuất Excel** trong **Bài nộp qua mã đề** để tải tất cả lượt đã nộp, kể cả lượt từ phiên bản cũ. Mỗi phiên bản có một trang tính với tên học sinh, thời gian nộp theo GMT+7, điểm tổng trên 10 và điểm từng câu theo thứ tự của phiên bản đề.
+- Áp dụng [migration xuất bài nộp](../supabase/migrations/20261216040000_code_submission_export.sql) trên Supabase hosted và triển khai [bản Cloudflare Pages](https://26ce6557.quizhub-taiminh.pages.dev). Chromium desktop tải và đọc tệp `.xlsx` trên URL chính thức. Tệp chứa đúng tên, giờ nộp, tổng điểm 5/10 và điểm từng câu 1 và 0 của lượt thử đã nộp trước triển khai. RPC từ chối tài khoản học sinh khi gọi trực tiếp.
+- Đạt lint, 69 kiểm thử Vitest, 24 kiểm thử SQL, Playwright desktop soạn đề (10) và lớp học (11), build, check:build, db:bundle và git diff --check.
+
+## Thông báo nhận xét bài nộp qua mã đề — 16/12/2026
+
+- Học sinh nhận thông báo khi có nhận xét mới hoặc nhận xét được sửa cho bài nộp qua mã. Chuông mở danh sách, bấm mục nhận xét để mở đúng kết quả của lượt nộp. Mỗi lượt có một thông báo và trạng thái đã đọc lưu trên máy chủ. Thời điểm xuất hiện theo thiết lập xem chi tiết của đề.
+- Áp dụng [migration thông báo nhận xét qua mã đề](../supabase/migrations/20261216030000_code_feedback_notifications.sql) và triển khai [bản Cloudflare Pages](https://930b4e8b.quizhub-taiminh.pages.dev). Chromium desktop xác nhận một thông báo cho bài nộp có từ trước, đúng tên đề và lượt nộp, hiện nhận xét với điểm 5/10. Tải lại giữ trạng thái đã đọc. Tài khoản khác không nhận thông báo của học sinh.
+- Đạt lint, 69 kiểm thử Vitest, 24 kiểm thử SQL, 11 ca Playwright lớp học desktop, build, check:build và db:bundle.
+
+## Nhận xét bài nộp qua mã đề — 16/12/2026
+
+- Chủ đề thi viết, sửa hoặc xóa nhận xét chung và từng câu trong **Bài nộp qua mã đề**. Học sinh đọc nhận xét trong kết quả của đúng lượt làm theo chính sách công bố chi tiết của phiên bản đề.
+- Áp dụng [migration nhận xét qua mã đề](../supabase/migrations/20261216020000_code_feedback.sql) và triển khai [bản Cloudflare Pages](https://bb900839.quizhub-taiminh.pages.dev). Chromium desktop xác nhận lưu và sửa nhận xét cho bài nộp có từ trước migration, hiển thị đúng câu và tổng điểm 5/10, và từ chối tài khoản khác khi mở kết quả của học sinh.
+- Đạt lint, 69 kiểm thử Vitest, 24 kiểm thử SQL, 11 ca Playwright lớp học desktop, build, check:build và db:bundle.
+
+## Xem bài nộp qua mã đề — 16/12/2026
+
+- Chủ đề thi mở **Đề của tôi → Bài nộp qua mã đề** để xem tên hiển thị, phiên bản, thời điểm nộp và điểm. Trang chi tiết hiện câu trả lời, đúng sai, bỏ trống và điểm từng câu. Danh sách lấy các lượt đã nộp của học sinh trên phiên bản chia sẻ bằng mã, kể cả phiên bản cũ.
+- Áp dụng [migration xem bài nộp qua mã](../supabase/migrations/20261216010000_code_submissions.sql) và triển khai [bản Cloudflare Pages](https://8ae8ae13.quizhub-taiminh.pages.dev). Trên Chromium máy tính, lượt thử nộp trước migration vẫn mở được sau khi đổi mã. Đối chiếu đáp án và điểm 1/1, 0/1, tổng 5/10. Tài khoản học sinh bị từ chối khi mở URL dành cho chủ đề.
+- Đạt lint, 69 kiểm thử Vitest, 24 kiểm thử SQL, 11 ca Playwright lớp học desktop, build, check:build và db:bundle.
+
+## Thông báo bài được giao và nhận xét — 16/12/2026
+
+- Chuông trên thanh điều hướng mở [trang Thông báo](https://quizhub-taiminh.pages.dev/notifications) và hiển thị số mục chưa đọc. Mục bài mới mở đúng bài của lớp. Mục nhận xét mở đúng lượt nộp và tuân theo chính sách mở chi tiết. Bấm vào mục sẽ lưu trạng thái đã đọc trên Supabase.
+- Áp dụng [migration thông báo](../supabase/migrations/20261216000000_student_notifications.sql) và triển khai [bản Cloudflare Pages](https://d902506a.quizhub-taiminh.pages.dev). Trigger tạo mục từ lần giao bài hoặc nhận xét mới kể từ khi triển khai. Phạm vi xem theo người nhận và RPC đích. Sửa nhận xét dùng cùng một mục và chuyển về chưa đọc.
+- Chromium desktop trên URL chính thức xác nhận hai thông báo mở đúng bài và đúng kết quả. Sửa nhận xét giữ một mục, đọc xong tải lại giữ trạng thái. Học sinh khác trong lớp không được giao bài thử và không nhận hai mục. Cả 44 trang đề công khai tải được.
+- Đạt lint, 69 kiểm thử Vitest, 23 kiểm thử SQL, Playwright desktop lớp học (11), soạn đề (9), phòng thi (10), production (3), build, check:build và db:bundle.
+
+## Nhận xét trên bài đã nộp — 15/12/2026
+
+- Giáo viên quản lý lớp ghi nhận xét chung và từng câu trong cùng bài nộp. Có thể sửa và xóa nhận xét. Lưu theo revision để phát hiện xung đột khi cùng sửa. Trang kết quả của học sinh lấy nhận xét theo đúng lượt làm và chính sách công bố chi tiết đã ghim.
+- Áp dụng [migration nhận xét bài nộp](../supabase/migrations/20261215140000_assignment_feedback.sql) trên Supabase hosted và triển khai [bản Cloudflare Pages](https://b3079373.quizhub-taiminh.pages.dev). Chromium desktop trên URL chính thức xác nhận giáo viên lưu và sửa nhận xét, tải lại vẫn thấy nội dung đã lưu. Học sinh thấy đúng nhận xét chung và từng câu ở kết quả 5/10. Học sinh khác bị từ chối khi mở đường dẫn kết quả. Cả 44 trang đề công khai tải được sau khi bản build mới có hiệu lực.
+- Đạt lint, 69 kiểm thử Vitest, 22 kiểm thử SQL, 10 ca Playwright lớp học desktop, build, check:build và db:bundle.
+
+## Xem bài đã nộp từ bảng điểm lớp — 15/12/2026
+
+- Bấm tên học sinh để mở lượt nộp gần nhất. Các lượt khác có liên kết trong danh sách số lượt. Trang chi tiết hiển thị câu trả lời, đúng/sai/bỏ trống, điểm từng câu và điểm tổng.
+- Áp dụng [RPC xem bài đã nộp](../supabase/migrations/20261215130000_teacher_submission_review.sql) trên Supabase hosted và triển khai [bản Cloudflare Pages](https://48ccee8e.quizhub-taiminh.pages.dev). RPC kiểm tra giáo viên quản lý, lớp, bài giao và phiên bản đã chốt. Dữ liệu chỉ lấy từ lượt đã nộp, theo điểm lưu trên máy chủ. Chính sách mở lời giải cho học sinh áp dụng riêng.
+- Kiểm tra lại bằng Chromium desktop trên URL chính thức sau một lỗi tải tạm thời ngay sau triển khai. Giáo viên mở bài từ tên học sinh và xem được một câu đúng 2/2, một câu sai 0/1 và một câu bỏ trống 0/1, tổng 5/10. Sau khi tải lại, bài vẫn mở đúng. Tài khoản học sinh khác bị từ chối khi mở URL chi tiết. Cả 44 trang đề công khai tải được.
+- Đạt lint, 69 kiểm thử Vitest, 21 kiểm thử SQL, 10 ca Playwright lớp học desktop, build, check:build và db:bundle.
+
+## Giao đề vừa xuất bản cho lớp — 15/12/2026
+
+- Tài khoản giáo viên có thể giao bài ngay từ trang vừa xuất bản hoặc trình chỉnh sửa đề. Chọn lớp đang quản lý, hạn nộp và người nhận. Luồng này dùng lại RPC lớp học hiện có và ghim phiên bản đề được chọn. Sau khi giao, trang hiển thị liên kết đến bài và bảng điểm.
+- Triển khai [bản Cloudflare Pages](https://e67aa7c1.quizhub-taiminh.pages.dev). Trên Chromium máy tính, giáo viên xuất bản đề riêng tư, giao từ cùng trang cho hai học sinh và mở bảng điểm. Một học sinh nộp được 5/10, học sinh còn lại hiển thị Chưa làm với điểm trống. Bảng điểm ghi Đã nộp và học sinh bị chặn khi mở trực tiếp URL bảng điểm của lớp.
+- Đạt lint, Vitest (69), kiểm thử SQL (20), Playwright classroom desktop (9), Playwright authoring desktop (9), build, check:build và git diff --check.
+
+## Soạn và xuất bản trực tiếp trên trang Tạo đề mới — 15/12/2026
+
+- [Trang Tạo đề mới](https://quizhub-taiminh.pages.dev/creator/quizzes/new) cho nhập câu hỏi và đáp án, sửa trước khi lưu, xem trước toàn đề rồi xuất bản cùng trang. Lời giải, điểm và cấu hình bài làm vẫn có thể nhập thêm. Có thể lưu bản nháp để tiếp tục trong trình chỉnh sửa và chọn câu từ ngân hàng.
+- Áp dụng [migration tạo đề trực tiếp](../supabase/migrations/20261215120000_quick_quiz_authoring.sql) trên Supabase hosted và triển khai [bản Cloudflare Pages](https://a2f6c833.quizhub-taiminh.pages.dev). RPC dùng các quy tắc soạn đề và xuất bản hiện có. Lưu câu hỏi, đề và phiên bản trong cùng giao dịch. Gửi lại cùng yêu cầu trả về đề đã tạo. Chỉ tài khoản đăng nhập có quyền gọi.
+- Trên Chromium máy tính, tác giả nhập hai câu, sửa đáp án, xem trước, xuất bản và lấy mã chia sẻ ngay trên trang tạo đề. Tài khoản học viên riêng nhận mã, nộp đúng một câu và sai một câu, được 5/10 và xem đúng cả hai đáp án. Kiểm tra lại 44 trang đề nghe và nói trên website. Đạt lint, Vitest (69), kiểm thử SQL (20), Playwright authoring (16), Playwright production (9), build, check:build và db:bundle.
+
+## Nghiệm thu trên máy tính với micrô thật — 15/12/2026
+
+- Trên [website QuizHub](https://quizhub-taiminh.pages.dev), Chromium máy tính tải và phát đoạn nghe TOEIC, hiển thị ảnh, lưu đáp án lên máy chủ và khôi phục đáp án sau khi tải lại. Nộp 15/16 câu đúng được 9,38/10. Trang kết quả hiển thị đáp án, bản chép lời và lời giải. Mở lại từ Lịch sử giữ cùng điểm và lời giải.
+- IELTS Speaking dùng micrô USB vật lý và MediaRecorder của Chromium. Tài khoản thử lưu 7/7 bản ghi, tải lại trang và phát lại bản lưu có tín hiệu âm thanh. Lưu đủ mở được bài tham khảo và hướng dẫn tự đánh giá. Xóa bản ghi khóa lại phần hướng dẫn.
+- Tài khoản tác giả dùng quyền soạn đề mặc định để tạo một câu điền và một câu đúng/sai, chỉ nhập nội dung và đáp án. Xem trước, xuất bản bằng mã. Tài khoản học viên riêng nhập mã, nộp một câu đúng và một câu sai, nhận 5/10 và xem được đáp án đúng của cả hai câu. Đề và ngân hàng QA đã lưu trữ.
+
+## Giao diện trên Cloudflare Pages — 15/12/2026
+
+- Đã triển khai bản build lên [quizhub-taiminh.pages.dev](https://quizhub-taiminh.pages.dev). Kiểm tra HTTPS, CSP, quyền micrô và 44 trang chi tiết bằng Chromium trên URL công khai. [Danh sách 44 đề](AUDIO_LIBRARY.md) trỏ thẳng đến website.
+- Dùng tài khoản kiểm thử riêng đăng nhập qua giao diện thật. Phát audio và tải ảnh TOEIC, nộp 15/16 câu đúng và xác nhận kết quả 9,38/10, đáp án, bản chép lời và lời giải. IELTS Speaking phát câu hỏi, thu bằng MediaRecorder với đầu vào micrô thử của Chromium, lưu đủ 7 bản ghi trên Supabase, tải lại trang, phát lại bản đã lưu, mở bài tham khảo và xóa bản ghi.
+- Đã cập nhật Site URL và callback HTTPS trong Supabase Auth, giữ callback localhost. Đã kiểm tra đăng nhập bằng mật khẩu trên website. Chưa thử gửi thư xác nhận đăng ký. Lint, 69 kiểm thử Vitest, 19 kiểm thử cơ sở dữ liệu, build và check:build đều đạt.
+
+## Hoàn tất kho đề nghe và nói — 15/12/2026
+
+- Đã nhập 39 đề mới và xác nhận đủ [44 đề công khai](AUDIO_LIBRARY.md) trên Supabase hosted, hai đề cho mỗi chuyên đề. Có 42 đề nghe với 542 câu, đáp án và lời giải có mốc thời gian, cùng hai đề IELTS Speaking với 14 nhiệm vụ thu âm và bài nói tham khảo có hướng dẫn tự đánh giá.
+- Áp dụng [migration ảnh câu nghe](../supabase/migrations/20261215110000_listening_photos.sql). Hai đề TOEIC hiển thị ảnh ngay khi làm và khi xem kết quả. API công khai trả đủ hai đề cho từng chuyên đề. Đối chiếu mã SHA-256 trên hosted cho 158 audio và 2 ảnh. Đợt 2A vẫn có 24 đề và đợt 2B có 384 đề, 4.746 câu.
+- Chạy 84 lượt nộp qua RPC hosted. Cả 42 lượt đúng hết được 10 điểm và 42 lượt sai hết được 0 điểm. Kiểm tra mở đáp án và lời giải, sau đó hoàn tác các lượt thử. PGlite đối chiếu từng đáp án, lời giải, bản chép lời, thứ tự phương án dạng A–D và quyền lưu, mở và xóa bản ghi theo chủ sở hữu cho cả hai đề nói.
+- Chromium giải mã đủ 132 audio mới. Đạt lint, 69 kiểm thử Vitest, 19 bài kiểm thử cơ sở dữ liệu, 20 ca Playwright phòng thi và hai ca kiểm tra ảnh chạy lại trên desktop và mobile, 9 ca Playwright production cục bộ, build, check:build và db:bundle. Giao diện mới đã build cục bộ, chưa triển khai lên máy chủ.
+
+## Thử nghiệm nghe và nói — 15/12/2026
+
+- Đã bổ sung phát audio trong bài nghe, bản chép lời sau khi nộp và màn hình ghi âm IELTS Speaking. Bản ghi lưu riêng theo người học và nhiệm vụ. Bài nói có bài tham khảo và tiêu chí tự đánh giá.
+- Áp dụng [migration audio](../supabase/migrations/20261215100000_audio_practice.sql) và xuất bản [5 đề thử](AUDIO_PILOT.md) trên Supabase hosted. Có 54 câu nghe, 7 nhiệm vụ nói, 54 khóa đáp án và lời giải nghe, 7 bài nói tham khảo có hướng dẫn, 26 file audio kịch bản gốc. Phạm vi dừng ở 5 đề thử.
+- SQL hosted kiểm tra 8 lượt nộp có điểm đúng và mở đủ lời giải, hoàn tác lượt kiểm tra. API công khai trả đúng 5 đề theo lộ trình. Kiểm tra mã SHA-256 của cả 26 file tải về. PGlite kiểm tra quyền ghi âm riêng và khớp toàn bộ 54 đáp án, lời giải.
+- Đạt 19 kiểm thử cơ sở dữ liệu, 69 kiểm thử Vitest, 4 ca Playwright mới cho audio và ghi âm ở desktop và kích thước di động, lint, build, check:build và db:bundle. Giao diện đã build tại workspace.
+
+## Đề mẫu 2B — 15/12/2026
+
+- Đã biên soạn [384 đề với 4.746 câu](SAMPLE_QUIZZES_2B.md) cho 12 môn. Chủ dự án cho phép xuất bản trực tiếp. Tệp nguồn có đáp án lưu riêng ngoài repo.
+- Áp dụng [migration kho đề mẫu](../supabase/migrations/20261215090000_sample_library.sql) trên Supabase hosted. Đề mẫu có lộ trình riêng và được ghi nhận bằng mã nội bộ để không chiếm hạn mức soạn đề cá nhân. Bộ lọc đề giáo viên tiếp tục dựa trên chủ đề.
+- Đã xuất bản đủ 384 đề của 12 môn trên Supabase hosted. Năm lô cuối chạy thành công qua Supabase CLI. Đối chiếu với nguồn cho khớp 4.746 câu, đáp án và lời giải. Kiểm tra đủ 384 đề bằng API công khai theo chuyên đề và xác nhận 24 mã đề 2A vẫn truy cập được.
+- PGlite kiểm tra đủ 384 đề, 4.746 câu và 768 lượt làm bài đúng/sai. Đạt cả 19 kiểm thử cơ sở dữ liệu, lint và db:bundle.
+
+## Đề mẫu 2A — 15/12/2026
+
+- Đã xuất bản [24 đề luyện tập cho 12 môn](SAMPLE_QUIZZES_2A.md) trên Supabase hosted. Chủ dự án cho phép bỏ bước duyệt thủ công riêng đợt này. Dùng tài khoản QuizHub duy nhất đã xác thực và khớp chủ dự án, không cấp vai trò mới. Đề công khai, luyện lại không giới hạn, mở lời giải sau khi nộp.
+- Giao dịch đã dùng các hàm tạo ngân hàng, lưu nhóm đọc hiểu, lưu câu hỏi, tạo và lưu bản nháp rồi xuất bản. Kiểm tra nội dung, số lượng và chặn nhập lại. Tệp nguồn riêng nằm ngoài repo, không đưa đáp án vào seed, bundle hoặc frontend. Không đổi schema, RLS hoặc quyền truy cập.
+- PGlite chạy với các migration và lộ trình hiện tại. Kiểm tra 350 câu có nội dung riêng, đủ 57 chủ đề, 157 dễ, 160 trung bình, 33 khó. Hai người học kiểm thử nộp đúng toàn bộ và sai toàn bộ trên từng đề. Cả 48 lượt có điểm đúng dự kiến, dữ liệu đang thi không có đáp án và 700 lượt đối chiếu lời giải sau nộp đều khớp. Thử nhập trùng bị từ chối.
+- Hosted trả về 12 môn, 24 đề, 350 câu, 350 khóa đáp án, 350 lời giải và 4 ngữ liệu. Dùng khóa công khai đọc danh sách, kiểm tra từng cặp đề theo chuyên đề và 24 trang chi tiết qua RPC. Kiểm tra giao diện local ở 320, 390, 720 và 1.440 px với 24 thẻ, mở trang chi tiết Toán 9, Ngữ văn 9, Tiếng Nhật N5 khi chưa đăng nhập. Không tạo lượt thi giả trên hosted.
+
+## Lộ trình ôn tập cho 12 môn, giai đoạn 1 — 14/12/2026
+
+- Thêm [migration lộ trình](../supabase/migrations/20261214080000_study_paths.sql), [dữ liệu theo môn](../supabase/study_paths.sql) và [quy ước sử dụng](STUDY_PATHS.md). Giữ 36 chủ đề cũ, bổ sung 1.030 chủ đề. Có 125 lộ trình với 418 nhóm chuyên đề theo lộ trình và 1.222 liên kết đến 1.031 chủ đề. Chưa tạo đề mẫu hoặc câu hỏi.
+- Đã áp dụng riêng bản nâng cấp được chủ dự án cho phép lên Supabase hosted qua SQL Editor. Trước và sau có 3 lĩnh vực, 12 môn và 0 đề công khai. API công khai sau cập nhật trả 1.066 chủ đề. Đã so sánh tên và thứ tự toàn bộ lộ trình, chuyên đề, chủ đề với tệp nguồn và gọi bộ lọc đề theo một chủ đề mỗi môn. Kiểm tra quyền thành viên và đề có dữ liệu bằng PGlite, không đưa fixture lên hosted.
+- Khám phá cho chọn lớp, kỳ thi, học phần, cấp độ, chuyên đề và chủ đề. Bộ lọc lộ trình chỉ lấy đề công khai có câu hỏi liên quan. Các màn hình tra cứu, ngân hàng, tạo đề, nhập Excel và ôn câu sai tải chủ đề theo môn. Phần phân loại thu gọn khi tạo câu hỏi. Các nội dung nghe, nói và tự luận mới ở mức phân loại.
+- Đã kiểm tra cả gói cài mới và nâng cấp bằng PGlite. Đạt `db:bundle`, `check:hosted`, `test:db` (18), lint, 69 kiểm thử Vitest, build, `check:build`, Prettier và `git diff --check`. Playwright với HTTP fixtures đạt 34 ca qua `test:e2e` (4), `test:e2e:authoring` (14), `test:e2e:tools` (16). Vite còn cảnh báo kích thước khối Excel được tải khi cần.
+- Thử frontend local với hosted ở 7 độ rộng từ 320 đến 1.440 px trên 12 môn, không thấy tràn ngang. Kiểm tra axe riêng phần lộ trình Toán 9 và Nhật N5 ở 360 và 1.440 px, sáng và tối, không phát hiện vi phạm theo các quy tắc WCAG 2.0/2.1 A và AA đã chạy. Chưa triển khai frontend lên máy chủ.
+
+## Thu gọn danh mục còn 12 môn — 14/12/2026
+
+- Theo yêu cầu mới nhất, [seed.sql](../supabase/seed.sql) chỉ giữ Toán học, Vật lý, Hóa học, Sinh học, Ngữ văn, Lịch sử, Địa lý, Triết học và bốn ngoại ngữ Anh, Hàn, Nhật, Trung. Triết học có ba chủ đề gồm Lịch sử triết học, Nhận thức luận và Đạo đức học.
+- Đã cập nhật dữ liệu trên cùng dự án Supabase hosted qua SQL Editor trong một giao dịch. Áp seed mới và [tệp chuyển đổi](../supabase/retire-expanded-catalog.sql) để thêm Triết học, ngừng hiển thị 39 môn và 5 lĩnh vực cũ, ghi nhật ký, giữ ID và tham chiếu hiện có. Không xóa dữ liệu, sửa schema, RPC hay RLS. Đối chiếu SQL, API công khai và trang Khám phá cho kết quả 3 lĩnh vực, mỗi nhóm đúng 4 môn và 12 chủ đề. Cập nhật hướng dẫn trong SETUP_SUPABASE.md và supabase/README.md.
+- Điều chỉnh CategoryGrid và catalog.css cho ba thẻ trên máy tính và một cột trên điện thoại. Cập nhật LEARNING_ART.md. Kiểm tra frontend local đọc hosted với hai giao diện sáng và tối, tìm không dấu gồm `triet hoc`, không tràn ngang ở 8 độ rộng 320–1440 px. Axe không phát hiện vi phạm các quy tắc WCAG 2.0/2.1 A và AA đã chạy trên vùng khám phá ở 320, 360, 961 và 1440 px.
+- PGlite tái hiện chuyển đổi từ danh mục 50 môn và chạy lại hai lần, không trùng nhật ký, kiểm tra khách và thành viên. Cập nhật tests/db/phase1.test.mjs, phase2.test.mjs, exam-fixture.mjs và môn dùng trong fixture integration Phase 2–5. Không chạy bộ integration cũ trên hosted. Đạt `npm run db:bundle`, `npm run test:db` (17), `npm run lint`, `npm test` (69), `npm run test:e2e:authoring` (12), `npm run build`, `npm run check:build`, Prettier và `git diff --check`. Còn cảnh báo dung lượng gói Excel tải khi cần. Không push hoặc deploy frontend.
+
+## Mở rộng danh mục học tập — 14/12/2026
+
+- Cập nhật [seed.sql](../supabase/seed.sql) và [hướng dẫn bổ sung danh mục](SETUP_SUPABASE.md#bổ-sung-danh-mục-trên-project-đã-cài-quizhub). Từ 4 lĩnh vực, 6 môn và 4 chủ đề lên 8 lĩnh vực, 50 môn và 150 chủ đề. Bổ sung kinh tế và kinh doanh, nghệ thuật và thể thao, kỹ năng sống, tổng hợp và tư duy, đồng thời mở rộng bốn lĩnh vực cũ. Giữ các slug đã dùng. Không thêm câu hỏi, đề thi hay tài khoản.
+- Chủ dự án đã cho phép cập nhật Supabase hosted đang cấu hình. Đã chạy riêng ba lệnh thêm dữ liệu danh mục trong một giao dịch qua SQL Editor, bỏ qua mục trùng. Không chạy lại bundle khởi tạo, không thay schema, RPC, RLS hay quyền. Kết quả SQL là 8/50/150. Đã đối chiếu cả 208 mục qua API công khai với PGlite theo slug, nhóm cha và các trường hiển thị. Không push hoặc deploy frontend.
+- `HomePage` hiển thị tối đa 8 lĩnh vực. `CategoryGrid` và `catalog.css` dùng [minh họa bổ sung](LEARNING_ART.md#fields-morewebp). `ExplorePage` tìm môn có dấu hoặc không dấu, giữ tìm đề riêng. `SubjectOptions` nhóm môn theo lĩnh vực cho `QuizCatalog`, `BanksPage`, `QuizConfigFields` trong `QuizzesPage` và `QuizEditorPage`, `HistoryPage` và `DrillPage`.
+- Mở rộng `tests/db/phase1.test.mjs` và `tests/e2e-authoring/catalog.spec.js`. Lần đầu phát hiện slug của kinh tế vi mô và vĩ mô trùng nhau. Đã tách mã và chạy lại đạt 17/17 ca `npm run test:db`. Kiểm tra thêm trên PGlite với seed cũ rồi áp seed mới hai lần, giữ nguyên toàn bộ bản ghi ban đầu và không sinh thêm bản ghi khi chạy lại.
+- Đạt `npm run db:bundle`, `npm run lint`, `npm test` (69), `npm run build`, `npm run check:build`, Prettier và 41 ca Playwright với fixtures qua `test:e2e` (4), `test:e2e:authoring` (12), `test:e2e:tools` (16), `test:production` (9). Vẫn có cảnh báo kích thước gói Excel tải khi cần (~932 kB).
+- Mở frontend local với danh mục hosted thật, kiểm tra tìm môn và điều hướng ba nhóm ngoại ngữ, tự nhiên, xã hội. Trang khám phá không tràn ngang ở 8 độ rộng từ 320 đến 1440 px trên nền sáng và tối. Quét axe nội dung trang ở 320, 360, 961 và 1440 px trên cả hai nền không phát hiện vi phạm trong các quy tắc WCAG 2.0/2.1 A và AA đã chạy. Chưa thử tạo đề thật trên hosted.
+
+## Bảng điểm lớp — 14/12/2026
+
+- Cập nhật `AssignmentResultsPage`, `GradeSummary`, `GradeChart`, `GradeTable` và `gradebook.css` với [minh họa sổ điểm](LEARNING_ART.md#bảng-điểm-lớp). Dùng chung phần điều hướng và bố cục đầu trang với bài được giao. Hiển thị tiến độ, điểm trung bình, tỷ lệ đạt và phân bố điểm theo dữ liệu máy chủ. Giữ điểm 0, dùng dấu gạch ngang cho dữ liệu chưa có. Biểu đồ và Excel vẫn tải khi cần.
+- Chỉ mở bảng điểm khi giáo viên và lớp khớp dữ liệu bài được giao. Khi lọc, `useClassroomQuery` giữ phần tổng quan trong cùng tài khoản và bài tập, ẩn các dòng cũ trong lúc tải. Có đặt lại bộ lọc, mở lượt chi tiết ngay dưới học viên và phân trang theo tổng số do máy chủ trả về. Dùng chung `src/lib/elapsed.js` với `RankingBoard` để hiển thị thời gian. Xuất Excel theo danh sách đã lọc, chặn khi chưa áp dụng tên tìm kiếm, còn lượt chờ chốt hoặc danh sách trả về không đủ.
+- Mở rộng `tests/e2e-classroom/classroom.spec.js` cho lượt chi tiết, lọc người đã bị thu hồi bài, đọc lại Excel, chờ chốt, danh sách trống, phân trang và chặn truy vấn sai vai trò hoặc lớp. Lần chạy đầu trên điện thoại, phần “/10” làm thay đổi tên truy cập của ô điểm 0. Đã tách phần hiển thị khỏi giá trị số và chạy lại đạt 18/18. Sáu tình huống với dữ liệu thử ở 19 độ rộng từ 320 đến 1920 px không tràn ngang. Quét axe phần bảng điểm ở năm trạng thái trên nền sáng và tối tại 360 và 1440 px không phát hiện vi phạm trong các quy tắc WCAG 2.0/2.1 A và AA đã chạy.
+- Đạt `npm run lint`, `npm test` (69), `npm run build`, `npm run check:build`, Prettier, `git diff --check` và 85 ca Playwright qua `test:e2e` (4), `test:e2e:authoring` (10), `test:e2e:exam` (16), `test:e2e:tools` (16), `test:e2e:classroom` (18), `test:e2e:moderation` (12), `test:production` (9). Còn cảnh báo kích thước gói Excel tải khi cần (~932 kB). Chưa kiểm tra bằng tài khoản thật trên Supabase hosted. Không sửa SQL, chạy migration, push hay deploy.
+
+## Chi tiết lớp học và bài được giao — 14/12/2026
+
+- Cập nhật `ClassPage`, `ClassAssignments`, `ClassroomUI`, `AssignmentForm`, `useClassroom` và `classroom.css`. Trang lớp có [minh họa riêng](LEARNING_ART.md#chi-tiết-lớp-học-và-bài-được-giao), tìm theo tên bài hoặc tên đề và sắp xếp theo hạn nộp. Đọc tối đa hai đợt 50 bài theo hạn mức 100 bài mỗi lớp, hiển thị 12 bài mỗi trang. Giáo viên có thanh tiến độ, điểm trung bình, tìm thành viên, sao chép mã và biểu mẫu giao bài. Danh sách đề của giáo viên chỉ tải khi mở biểu mẫu.
+- Trang `AssignmentPage` dùng chung `QuizMetrics` và cách hiển thị lịch với `QuizDetailPage`. Phân biệt hạn nộp trong lớp với giờ đóng chung và chính sách công bố lời giải. Học viên xem lượt còn lại, lịch sử, bắt đầu hoặc tiếp tục theo trạng thái từ máy chủ. Giáo viên mở bảng điểm, thêm người nhận và xác nhận hủy. Giữ nguyên phạm vi lớp, quyền xem xếp hạng và cách tính điểm.
+- Mở rộng `tests/e2e-classroom/classroom.spec.js` cho danh sách 51 bài, điểm 0 và chưa có điểm, tìm thành viên, xác nhận lưu trữ, hết lượt và tiếp tục lượt còn hợp lệ sau khi hủy bài. Hai ca ban đầu phát hiện độ tương phản thấp khi mở biểu mẫu sửa lớp. Đã bỏ hiệu ứng mờ và chạy lại đạt 12/12. Kiểm tra thêm trên trình duyệt với clipboard mô phỏng, giao cho người được chọn, đóng hộp thoại và xác nhận hủy bài.
+- Dùng HTTP fixtures kiểm tra chín trường hợp, gồm tên dài, ở 19 độ rộng từ 320 đến 1920 px, không phát hiện tràn ngang. Đã kiểm tra 28 ảnh của bảy trạng thái ở 360 và 1440 px trên cả hai giao diện sáng và tối. Quét axe phần nội dung hai trang không phát hiện vi phạm trong các quy tắc WCAG 2.0/2.1 A và AA đã chạy.
+- Đạt `npm run lint`, `npm test` (69), `npm run build`, `npm run check:build`, Prettier, `git diff --check` và 79 ca Playwright qua `test:e2e` (4), `test:e2e:authoring` (10), `test:e2e:exam` (16), `test:e2e:tools` (16), `test:e2e:classroom` (12), `test:e2e:moderation` (12) và `test:production` (9). Còn cảnh báo gói Excel tải khi cần (~932 kB). Chưa kiểm tra trên Supabase hosted bằng tài khoản thật. Không sửa SQL, chạy migration, push hay deploy.
+
+## Bảng xếp hạng — 14/12/2026
+
+- Dùng chung `RankingBoard` cho trang `/quiz/:id/leaderboard` và bảng trong `AssignmentPage`. Trang tự luyện có [minh họa huy chương](LEARNING_ART.md#bảng-xếp-hạng), tên đề khi khớp phiên bản, nút quay về chi tiết và làm mới. Bài được giao truyền `p_assignment_id` riêng và không truy vấn chi tiết đề tự luyện.
+- Hiển thị bục vinh danh khi có đủ ba hạng đầu, huy hiệu trong bảng, điểm trên thang 10, thời gian làm và thời điểm hoàn thành. Giữ thứ tự từ `get_leaderboard`, không suy đoán danh tính qua tên. Lấy tối đa 25 dòng cho mỗi trang 24 người để biết còn trang sau. Có hướng dẫn cách xếp hạng, liên kết cài đặt hiển thị và thông báo khi bảng trống, chưa bật hoặc chưa công bố.
+- Thêm kiểm thử Playwright trong `tests/e2e-tools/leaderboard.spec.js` và `tests/e2e-classroom/classroom.spec.js` cho khách và thành viên lớp trên máy tính, điện thoại. Với HTTP fixtures, kiểm tra sáu trường hợp ở 18 độ rộng từ 320 đến 1920 px, gồm tên dài, không phát hiện tràn ngang. Quét axe phần xếp hạng tự luyện, trong lớp và chờ công bố ở 360 và 1440 px, cả nền sáng và tối, không phát hiện vi phạm trong các quy tắc WCAG 2.0/2.1 A và AA đã chạy.
+- Đạt `npm run lint`, `npm test` (69), `npm run build`, `npm run check:build`, Prettier và 73 ca Playwright qua `test:e2e` (4), `test:e2e:authoring` (10), `test:e2e:exam` (16), `test:e2e:tools` (16), `test:e2e:classroom` (6), `test:e2e:moderation` (12) và `test:production` (9). Vẫn có cảnh báo dung lượng gói Excel tải khi cần (~932 kB). Chưa kiểm tra bảng bằng tài khoản thật trên Supabase hosted. Không sửa SQL, chạy migration, push hay deploy.
+
+## Trang chủ khi khôi phục phiên đăng nhập — 14/12/2026
+
+- Tái hiện trên máy tính và điện thoại bằng `tests/e2e-authoring/home-session.spec.js` với phiên lưu sẵn và HTTP fixtures. Trước khi sửa, cả hai ca đều kẹt ở “Đang tải nội dung…” vì `AuthProvider` xóa các truy vấn đang chạy khi nhận phiên.
+- Sửa `src/features/auth/AuthProvider.jsx` để chỉ giữ truy vấn danh mục và danh sách đề công khai đang hoạt động khi dọn cache. Vẫn xóa dữ liệu riêng và cache mutation. Mở rộng `tests/unit/auth.test.jsx` để kiểm tra truy vấn chi tiết đề theo tài khoản vẫn bị xóa khi đổi người dùng dù đang có thành phần theo dõi.
+- Sau sửa, kiểm thử mới đạt 6/6 lần chạy lặp. Mở trực tiếp trang chủ localhost trong Chrome bằng phiên đăng nhập sẵn có, thấy đủ 4 lĩnh vực và thông báo chưa có đề công khai mà không cần chuyển trang.
+- Đạt `npm run lint`, `npm test` (69), `npm run build`, `npm run check:build`, Prettier và 67 ca Playwright qua `test:e2e` (4), `test:e2e:authoring` (10), `test:e2e:exam` (16), `test:e2e:tools` (12), `test:e2e:classroom` (4), `test:e2e:moderation` (12) và `test:production` (9). Còn cảnh báo gói Excel tải khi cần (~932 kB). Không thay đổi SQL, chạy migration, push hay deploy.
+
+## Chi tiết đề thi trước khi vào phòng thi — 14/12/2026
+
+- Cập nhật `QuizDetailPage` tại `/quiz/:id`, `globals.css` và `quiz-detail.css` với [minh họa WebP và prompt](LEARNING_ART.md#chi-tiết-đề-thi). Hiển thị môn, chế độ, phiên bản, tác giả, số câu, thời lượng theo phút và giây, độ khó, điểm đạt, lịch mở đóng và chính sách xem lời giải. Khung hành động dùng trạng thái từ `get_quiz_detail`, cho đăng nhập có đường dẫn trở lại, bắt đầu, tiếp tục hoặc kiểm tra trạng thái. Làm mới dữ liệu khi quay lại trang, không tải nội dung câu hỏi trên trang này.
+- Cập nhật `QuizCommunity` và nút yêu thích, chọn sao bằng chuột, cảm ứng hoặc bàn phím, đếm ký tự và xác nhận trước khi xóa đánh giá. Giữ quyền nhận xét, báo cáo và công bố xếp hạng theo dữ liệu máy chủ. Không thay đổi bài được giao trong lớp, RPC, Auth, SQL, RLS hay chấm điểm.
+- Thêm 6 ca Playwright vào `tests/e2e-exam/runner.spec.js` cho khách, tiếp tục lượt cũ, trạng thái chặn, kiểm tra lại và đường dẫn lịch sử. Mở rộng `tests/e2e-tools/tools.spec.js` cho số sao, hủy xóa và xác nhận xóa. Hai ca chọn sao ban đầu bị hết thời gian chờ, đã sửa vùng bấm và kiểm tra lại đạt trên máy tính và điện thoại.
+- Dùng HTTP fixtures trong Chromium kiểm tra 6 trường hợp ở 17 độ rộng từ 320 đến 1920 px, gồm tên và mô tả dài, không phát hiện tràn ngang. Axe không báo vi phạm trong nhóm WCAG 2.0/2.1 A/AA đã chạy với đề mở, khách và biểu mẫu đánh giá ở 360 và 1440 px, sáng và tối.
+- Đạt `npm run lint`, `npm test` (69), `npm run build`, `npm run check:build`, Prettier cho các file frontend đã sửa và 65 ca Playwright qua `test:e2e` (4), `test:e2e:authoring` (8), `test:e2e:exam` (16), `test:e2e:tools` (12), `test:e2e:classroom` (4), `test:e2e:moderation` (12) và `test:production` (9). Còn cảnh báo kích thước gói Excel tải khi cần (~932 kB). Chưa kiểm thử bằng tài khoản thật trên hosted, không chạy migration, push hoặc deploy.
+
+## Giao diện phòng thi và kết quả — 14/12/2026
+
+- Cập nhật `AttemptPage`, `AnswerInput`, thêm `ExamNavigator`, thay kiểu cũ trong `globals.css` bằng `exam.css`. Làm rõ lựa chọn, trạng thái đồng bộ, cảnh báo phút cuối, tiến độ, đánh dấu, nhảy đến câu bỏ trống từ câu cuối, xác nhận kèm số câu cần kiểm tra. Điện thoại có bảng chọn câu dạng ngăn kéo, thời gian và nút nộp bám theo khi cuộn. Giữ nguyên lưu, khôi phục và điều khiển thời hạn trong `ExamController`.
+- `ResultPage` có vòng điểm, thời gian và trạng thái do server trả về, lối về lớp hoặc lịch sử, ảnh [result.webp và prompt gốc](LEARNING_ART.md#kết-quả-bài-thi). Khi `review_available` cho phép, người học có thể lọc đúng, sai, bỏ trống, đối chiếu phương án và mở lời giải. Giữ số câu gốc và đoạn đọc chung khi lọc. Không tính lại điểm ở trình duyệt. Không thay đổi RPC, SQL, RLS, migration hoặc cách công bố đáp án.
+- Mở rộng `tests/e2e-exam/runner.spec.js` với HTTP fixtures cho điều hướng và xác nhận, lọc câu và đoạn đọc, bài lớp, kết quả hẹn công bố, axe và khôi phục sau mất mạng. Kiểm tra Chromium bổ sung ở 16 độ rộng từ 320 đến 1920 px, gồm nội dung dài, công thức, mã nguồn và điều hướng đề 100 câu, không thấy tràn trang ngang. Axe không phát hiện vi phạm trong nhóm WCAG 2.0/2.1 A/AA đã quét ở 360 và 1440 px, sáng và tối trên hai trang.
+- Đạt `npm run lint`, `npm test` (69), `npm run build`, `npm run check:build`, Prettier trên các file đã sửa trong lượt này và 59 ca Playwright qua `test:e2e` (4), `test:e2e:authoring` (8), `test:e2e:exam` (10), `test:e2e:tools` (12), `test:e2e:classroom` (4), `test:e2e:moderation` (12) và `test:production` (9). Vẫn có cảnh báo gói Excel tải khi cần (~932 kB). Chỉ kiểm thử frontend và bản build local, chưa kiểm thử lượt thi thật trên hosted. Không push hoặc deploy.
+
+## Giao diện 10 tab Góc học tập — 13/12/2026
+
+- `WorkspaceLayout`, `StudyUI`, `PublicLayout`, `globals.css` và `workspace.css` chia nhóm menu, giữ dấu chọn Góc học tập, thu gọn trên điện thoại, hỗ trợ theme và giảm chuyển động. Dùng hai ảnh WebP mới cho 10 phần đầu trang, xem [minh họa và prompt gốc](LEARNING_ART.md#góc-học-tập). Đã gỡ kiểu cũ trong `catalog.css`.
+- `DashboardPage` và `ScoreChart` hiển thị điểm theo thời gian, môn học, chủ đề, lượt gần đây và gợi ý khi chưa có bài. `ProfilePage` có chọn giao diện và tùy chọn bảng xếp hạng. Đã cập nhật bộ lọc và hành động trong `HistoryPage`, `DrillPage`, thẻ lớp và biểu mẫu ở `ClassesPage`, đề yêu thích và báo cáo trong `PersonalListsPage`, ẩn phân trang thừa ở `QueryState`, tách trạng thái hai danh sách ở `App.jsx`. `CreatorPage`, `BanksPage`, `QuizzesPage` có hướng dẫn tạo đề, quản lý kho và trạng thái xuất bản.
+- Thêm 4 ca trong `tests/e2e-tools/workspace.spec.js` kiểm tra điều hướng theo tiêu đề, đổi kỳ thống kê, điểm 0, đổi theme, xóa bộ lọc, trạng thái trống và axe. Dùng HTTP fixtures local. Kiểm tra bổ sung trong Chromium ở 15 độ rộng từ 320 đến 1920 px trên cả 10 tab không phát hiện tràn trang theo chiều ngang. Đã sửa vai trò ARIA của biểu đồ. Quét lại axe trên 10 tab với dữ liệu thử ở 360 px tối và 1440 px sáng không thấy vi phạm theo nhóm WCAG 2.0/2.1 A/AA đã chọn.
+- Đạt `npm run lint`, `npm test` (69), `npm run build`, `npm run check:build` và 53 ca Playwright qua `test:e2e` (4), `test:e2e:authoring` (8), `test:e2e:exam` (4), `test:e2e:tools` (12), `test:e2e:classroom` (4), `test:e2e:moderation` (12) và `test:production` (9). Sau sửa ARIA, đã chạy lại lint, unit, build, check:build, tools và production. Còn cảnh báo gói Excel tải theo nhu cầu (~932 kB). Không đổi SQL, Auth, RLS hay chấm điểm, không kiểm thử bằng tài khoản thật, không push hoặc deploy.
+
+## Giao diện học tập xanh dương và trắng — 13/12/2026
+
+- Cập nhật giao diện dùng chung ở `src/styles/globals.css`, `src/styles/catalog.css`, `PublicLayout`, `WorkspaceLayout`, `DashboardPage` và `public/favicon.svg`. Menu thu gọn, trạng thái focus, sáng/tối/theo thiết bị, bố cục đăng nhập, đăng ký và nhập mã. Thêm Be Vietnam Pro qua Fontsource (package.json, lockfile và giấy phép trong public). Ba ảnh WebP được phục vụ cùng ứng dụng, xem [minh họa và prompt gốc](LEARNING_ART.md).
+- `HomePage`, `CategoryGrid`, `ExplorePage`, `QuizCatalog` dùng taxonomy hiện có và RPC công khai. Trang chủ hiển thị tối đa 4 lĩnh vực và 3 đề mới nhất. Có liên kết xem tất cả, vào trình tạo đề, tìm theo tiêu đề/mô tả và nhập mã khi chưa có đề. Nét gạch, sao và chuyển động khi trỏ chuột tôn trọng tùy chọn giảm chuyển động. Không thêm hiệu ứng nền cho bài thi.
+- Thêm `tests/e2e-authoring/catalog.spec.js` với HTTP fixtures cho danh mục động, điều hướng đến môn, tìm kiếm tiếng Việt, bàn phím, menu di động và giảm chuyển động. Đã sửa độ tương phản tạm thời khi đổi theme (3 ca moderation ban đầu lỗi, chạy lại 12/12 đạt). Kiểm tra bằng Chromium ở 16 độ rộng từ 320 đến 1920 px trên trang chủ, khám phá, nhập mã, đăng nhập, đăng ký không thấy tràn ngang. Axe không báo vi phạm trong nhóm WCAG 2.0/2.1 A/AA đã chạy trên 5 trang này ở 360 px tối và 1440 px sáng.
+- Trình duyệt local đọc được 4 lĩnh vực từ hosted và chưa có đề công khai tại thời điểm xem. Không đăng nhập tài khoản thật, không thay Auth, RLS, chấm điểm hay migration. Các kiểm thử có đăng nhập dùng fixtures. Không push hoặc deploy.
+- Kết quả cuối đạt với `npm run lint`, `npm test` (69), `npm run build`, `npm run check:build` và 49 ca Playwright qua `npm run test:e2e` (4), `test:e2e:authoring` (8), `test:e2e:exam` (4), `test:e2e:tools` (8), `test:e2e:classroom` (4), `test:e2e:moderation` (12) và `test:production` (9). Còn cảnh báo kích thước gói Excel tải theo nhu cầu (~932 kB). Build và kiểm thử CSP local không xác minh production hosted.
 
 ## Hosted sau khi chủ dự án chạy SQL — 13/12/2026
 

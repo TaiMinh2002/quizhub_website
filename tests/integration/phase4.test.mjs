@@ -49,7 +49,7 @@ test('Supabase Phase 4: atomic concurrent import receipts, reports, JWT isolatio
     const subject = await anon
       .from('subjects')
       .select('id')
-      .eq('slug', 'javascript')
+      .eq('slug', 'toan-hoc')
       .single()
     assert.ifError(subject.error)
     const bank = await ok(author, 'create_question_bank', {

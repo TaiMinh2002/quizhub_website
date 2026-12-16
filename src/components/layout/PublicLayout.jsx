@@ -1,12 +1,97 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
-import { BookOpen, ArrowUpRight } from 'lucide-react'
-import { useState } from 'react'
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from 'react-router-dom'
+import { Menu, Moon, Search, Sun, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { NotificationBell } from '../../features/notifications/NotificationBell'
 import { useAuth } from '../../features/auth/authContext'
 import { errorMessage } from '../../lib/errors'
 import { useThemeStore } from '../../stores/themeStore'
+
+function Brand() {
+  return (
+    <Link className="brand" to="/">
+      <img src="/favicon.svg" width="42" height="42" alt="" />
+      <span>
+        Quiz<b>Hub</b>
+      </span>
+    </Link>
+  )
+}
+
+function SearchDialog({ onOpen }) {
+  const dialog = useRef(null)
+  const navigate = useNavigate()
+  const input = useRef(null)
+  function submit(event) {
+    event.preventDefault()
+    const term = event.currentTarget.elements.q.value.trim()
+    dialog.current.close()
+    navigate(term ? '/explore?q=' + encodeURIComponent(term) : '/explore')
+  }
+  return (
+    <>
+      <button
+        className="icon-button"
+        aria-label="Tìm kiếm đề thi"
+        onClick={() => {
+          onOpen()
+          dialog.current.showModal()
+          input.current.focus()
+        }}
+      >
+        <Search size={21} />
+      </button>
+      <dialog
+        ref={dialog}
+        className="confirm-dialog site-search"
+        aria-label="Tìm kiếm đề thi"
+      >
+        <form role="search" onSubmit={submit}>
+          <label htmlFor="site-query">Tìm kiếm đề thi</label>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Đóng"
+            onClick={() => dialog.current.close()}
+          >
+            <X />
+          </button>
+          <input
+            id="site-query"
+            type="search"
+            name="q"
+            maxLength={100}
+            placeholder="Tên hoặc mô tả đề thi"
+            ref={input}
+          />
+          <button className="button">Tìm</button>
+        </form>
+      </dialog>
+    </>
+  )
+}
+
 export function PublicLayout() {
   const { theme, setTheme } = useThemeStore()
   const auth = useAuth()
+  const { pathname, search } = useLocation()
+  const navigationType = useNavigationType()
+  const showAccountLinks = ![
+    '/login',
+    '/register',
+    '/forgot-password',
+  ].includes(pathname)
+  useEffect(() => {
+    if (navigationType === 'PUSH') window.scrollTo(0, 0)
+  }, [pathname, search, navigationType])
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuToggle = useRef(null)
   const [signOutError, setSignOutError] = useState('')
   async function logout() {
     try {
@@ -21,41 +106,95 @@ export function PublicLayout() {
       <a className="skip-link" href="#main">
         Đến nội dung chính
       </a>
-      <header className="header">
-        <Link className="brand" to="/">
-          <BookOpen aria-hidden="true" size={25} />
-          QuizHub<span className="badge">BETA</span>
-        </Link>
-        <nav aria-label="Điều hướng chính">
-          <NavLink to="/explore">Khám phá</NavLink>
-          <NavLink to="/join">Nhập mã</NavLink>
-          <NavLink to="/dashboard">Góc học tập</NavLink>
-        </nav>
-        <div className="header-actions">
-          <label className="theme-label">
-            <span className="sr-only">Giao diện</span>
-            <select
-              aria-label="Giao diện"
-              value={theme}
-              onChange={(event) => setTheme(event.target.value)}
-            >
-              <option value="system">Theo thiết bị</option>
-              <option value="light">Sáng</option>
-              <option value="dark">Tối</option>
-            </select>
-          </label>
-          {auth.session ? (
-            <>
-              <Link to="/profile">Hồ sơ</Link>
-              <button className="logout-link" onClick={logout}>
-                Đăng xuất
-              </button>
-            </>
-          ) : (
-            <Link className="login-link" to="/login">
-              Đăng nhập <ArrowUpRight size={16} aria-hidden="true" />
-            </Link>
-          )}
+      <header
+        className="header"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && menuOpen) {
+            setMenuOpen(false)
+            menuToggle.current.focus()
+          }
+        }}
+        onClick={(event) => {
+          if (event.target.closest('a')) setMenuOpen(false)
+        }}
+      >
+        <div className="page-width header-bar">
+          <Brand />
+          <button
+            ref={menuToggle}
+            className="icon-button nav-toggle"
+            aria-label="Menu chính"
+            aria-controls="site-navigation"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            {menuOpen ? <X /> : <Menu />}
+          </button>
+          <nav
+            aria-label="Điều hướng chính"
+            id="site-navigation"
+            className={menuOpen ? 'is-open' : ''}
+          >
+            <NavLink to="/">Trang chủ</NavLink>
+            <NavLink to="/explore">Khám phá</NavLink>
+            <NavLink to="/join">Nhập mã</NavLink>
+            <NavLink className="study-link" to="/dashboard">
+              Góc học tập
+            </NavLink>
+            {auth.session && (
+              <Link className="mobile-profile" to="/profile">
+                Hồ sơ
+              </Link>
+            )}
+            {!auth.session && showAccountLinks && (
+              <Link className="mobile-registration" to="/register">
+                Đăng ký
+              </Link>
+            )}
+          </nav>
+          <div className="header-actions">
+            {auth.profile?.status === 'active' && (
+              <NotificationBell profile={auth.profile} />
+            )}
+            <SearchDialog onOpen={() => setMenuOpen(false)} />
+            <label className="icon-button theme-label" title="Giao diện">
+              <Sun className="light-icon" size={22} aria-hidden="true" />
+              <Moon className="dark-icon" size={21} aria-hidden="true" />
+              <select
+                aria-label="Giao diện"
+                value={theme}
+                onChange={(event) => setTheme(event.target.value)}
+              >
+                <option value="system">Theo thiết bị</option>
+                <option value="light">Sáng</option>
+                <option value="dark">Tối</option>
+              </select>
+            </label>
+            {auth.session ? (
+              <>
+                <Link className="account-link" to="/profile">
+                  Hồ sơ
+                </Link>
+                <button
+                  className="button button-secondary logout-link"
+                  onClick={logout}
+                >
+                  Đăng xuất
+                </button>
+              </>
+            ) : (
+              showAccountLinks && (
+                <>
+                  <Link className="account-link" to="/login">
+                    Đăng nhập
+                  </Link>
+                  <Link className="button registration" to="/register">
+                    Đăng ký
+                  </Link>
+                </>
+              )
+            )}
+          </div>
         </div>
       </header>
       {signOutError && (
@@ -67,11 +206,10 @@ export function PublicLayout() {
         <Outlet />
       </main>
       <footer>
-        <Link className="brand" to="/">
-          QuizHub
-        </Link>
-        <p>Học theo cách của bạn. Tiến bộ mỗi ngày.</p>
-        <span>Nền tảng đang được xây dựng.</span>
+        <div className="page-width">
+          <Brand />
+          <p>Học theo cách của bạn. Tiến bộ mỗi ngày.</p>
+        </div>
       </footer>
     </>
   )

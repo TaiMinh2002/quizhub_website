@@ -10,6 +10,21 @@ import { ContentBlocks } from '../../components/quiz/ContentBlocks'
 import { ExamController } from './ExamController'
 import { remainingSeconds } from './examStore'
 import { AnswerInput } from './AnswerInput'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CloudCheck,
+  CloudOff,
+  Eraser,
+  FilePenLine,
+  Flag,
+  RefreshCw,
+  CloudUpload,
+  BookOpen,
+} from 'lucide-react'
+import { ExamNavigator } from './ExamNavigator'
+import { PracticeAudio } from './PracticeAudio'
+
 const labels = {
   loading: 'Đang khôi phục…',
   saved: 'Đã lưu trên server',
@@ -21,11 +36,6 @@ const labels = {
   recovery: 'Có bản nháp trên thiết bị',
   'expired-offline': 'Hết giờ khi mất mạng',
   finalized: 'Đã chốt bài',
-}
-function formatTime(seconds) {
-  if (seconds === null) return 'Không giới hạn'
-  const minutes = Math.floor(seconds / 60)
-  return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 export default function AttemptPage() {
   const { id } = useParams(),
@@ -41,14 +51,7 @@ export default function AttemptPage() {
     [confirm, setConfirm] = useState(null),
     [copy, setCopy] = useState(''),
     [events, setEvents] = useState(false)
-  const [navOpen, setNavOpen] = useState(false)
-  const navDialog = useRef(null)
-  useEffect(() => {
-    const dialog = navDialog.current
-    if (!dialog) return
-    if (navOpen && !dialog.open) dialog.showModal()
-    if (!navOpen && dialog.open) dialog.close()
-  }, [navOpen])
+  const question = useRef(null)
   useEffect(() => {
     void controller.start()
     const online = () => void controller.reconnect()
@@ -79,7 +82,10 @@ export default function AttemptPage() {
     }
   }, [controller])
   useEffect(() => {
-    if (state.ended) navigate(`/attempt/${id}/result`, { replace: true })
+    if (state.ended) {
+      window.scrollTo(0, 0)
+      navigate(`/attempt/${id}/result`, { replace: true })
+    }
   }, [state.ended, id, navigate])
   useEffect(() => {
     if (!events) return
@@ -124,9 +130,31 @@ export default function AttemptPage() {
     controller.expiredLocally ||
     state.recovery.length > 0 ||
     state.needsResolution
-  const answered = Object.values(state.responses).filter(
-    (value) => value.response !== null,
-  ).length
+  const responses = Object.values(state.responses)
+  const answered = responses.filter((entry) => entry.response !== null).length
+  const counts = {
+    answered,
+    blank: payload.items.length - answered,
+    flagged: responses.filter((entry) => entry.flagged).length,
+  }
+  const last = state.currentIndex === payload.items.length - 1
+  const firstBlank = last
+    ? payload.items.findIndex(({ id }) => !state.responses[id].response)
+    : -1
+  const canJump = firstBlank >= 0 && firstBlank !== state.currentIndex
+  const SyncIcon =
+    state.sync === 'saved' ? CloudCheck : state.online ? CloudUpload : CloudOff
+  function navigateQuestion(index) {
+    controller.navigate(index)
+    requestAnimationFrame(() => {
+      const target = question.current
+      if (!target) return
+      target.focus({ preventScroll: true })
+      const top = target.getBoundingClientRect().top
+      if (top < 82 || top > window.innerHeight / 2)
+        target.scrollIntoView({ block: 'start' })
+    })
+  }
   const group = payload.groups.find((group) => group.id === item.group_id)
   async function confirmAction() {
     if (confirm === 'submit') await controller.submit()
@@ -134,31 +162,41 @@ export default function AttemptPage() {
     setConfirm(null)
   }
   return (
-    <section className="page-width page-section exam-page">
+    <section className="page-width exam-page">
       <header className="exam-heading">
-        <div>
-          <p className="eyebrow">
-            LƯỢT THI CỦA BẠN · PHIÊN BẢN {payload.version_no}
-          </p>
-          <h1>{payload.title}</h1>
-          <p>
-            {answered}/{payload.items.length} câu đã trả lời
-          </p>
+        <div className="exam-title">
+          <span>
+            <FilePenLine size={26} />
+          </span>
+          <div>
+            <p>
+              {payload.assignment_id ? 'Bài tập trên lớp' : 'Phòng thi'} · Phiên
+              bản {payload.version_no}
+            </p>
+            <h1>{payload.title}</h1>
+          </div>
         </div>
-        <Button
-          className="exam-nav-toggle"
-          variant="secondary"
-          onClick={() => setNavOpen(true)}
-        >
-          Danh sách câu
-        </Button>
-        <div className="exam-clock" role="timer" aria-label="Thời gian còn lại">
-          {formatTime(seconds)}
+        <div className="exam-sync">
+          <p role="status" className={`sync-status sync-${state.sync}`}>
+            <SyncIcon size={19} />
+            {labels[state.sync]}
+          </p>
+          <button
+            className="icon-button"
+            aria-label="Đồng bộ ngay"
+            title="Đồng bộ ngay"
+            disabled={
+              state.sync === 'saving' ||
+              state.recovery.length > 0 ||
+              state.needsResolution ||
+              state.ended
+            }
+            onClick={() => controller.reconnect()}
+          >
+            <RefreshCw size={17} />
+          </button>
         </div>
       </header>
-      <p role="status" className={`sync-status sync-${state.sync}`}>
-        {labels[state.sync]}
-      </p>
       {state.error && <p role="alert">{state.error}</p>}
       {state.storageError && <p role="alert">{state.storageError}</p>}
       {state.discarded > 0 && (
@@ -168,9 +206,9 @@ export default function AttemptPage() {
         </p>
       )}
       {!state.online && (
-        <p>
-          Mất mạng: bạn có thể tiếp tục trước khi hết giờ. Đáp án trên máy chưa
-          được tính nếu server chưa nhận.
+        <p role="alert">
+          Bạn đang ngoại tuyến. Hãy kết nối lại để nộp bài. Chỉ đáp án máy chủ
+          nhận được trước khi hết giờ mới được tính.
         </p>
       )}
       {(state.recovery.length > 0 || state.needsResolution) && (
@@ -218,151 +256,95 @@ export default function AttemptPage() {
         </section>
       )}
       <div className="exam-grid">
-        <div>
+        <article
+          className="exam-question"
+          ref={question}
+          tabIndex={-1}
+          aria-labelledby="question-title"
+        >
+          <div className="exam-row">
+            <h2 id="question-title">
+              <span>Câu {state.currentIndex + 1}</span> {item.points} điểm
+            </h2>
+            <button
+              className="exam-flag"
+              disabled={disabled}
+              aria-pressed={value.flagged}
+              onClick={() =>
+                controller.edit(item.id, value.response, !value.flagged)
+              }
+            >
+              <Flag size={17} fill={value.flagged ? 'currentColor' : 'none'} />
+              {value.flagged ? 'Bỏ đánh dấu' : 'Đánh dấu xem lại'}
+            </button>
+          </div>
           {group && (
             <aside className="passage">
-              <h2>{group.title}</h2>
+              <h3>
+                <BookOpen size={18} /> {group.title}
+              </h3>
               <ContentBlocks blocks={group.blocks} />
+              {group.audio_path && (
+                <PracticeAudio
+                  key={group.audio_path}
+                  path={group.audio_path}
+                  photoPath={group.photo_path}
+                  label={group.title}
+                />
+              )}
             </aside>
           )}
-          <article className="question-preview">
-            <p className="eyebrow">
-              CÂU {state.currentIndex + 1} · {item.points} ĐIỂM
-            </p>
-            <ContentBlocks blocks={item.content.blocks} />
-            <AnswerInput
-              item={item}
-              value={value}
-              disabled={disabled}
-              onChange={(response) =>
-                controller.edit(item.id, response, value.flagged)
-              }
-            />
-            <div className="hero-actions">
-              <Button
-                variant="secondary"
-                disabled={disabled}
-                onClick={() => controller.edit(item.id, null, value.flagged)}
-              >
-                Xóa câu trả lời
-              </Button>
-              <Button
-                variant="secondary"
-                disabled={disabled}
-                aria-pressed={value.flagged}
-                onClick={() =>
-                  controller.edit(item.id, value.response, !value.flagged)
-                }
-              >
-                {value.flagged ? 'Bỏ đánh dấu' : 'Đánh dấu xem lại'}
-              </Button>
-            </div>
-          </article>
-          <div className="hero-actions">
+          <ContentBlocks blocks={item.content.blocks} />
+          <AnswerInput
+            item={item}
+            value={value}
+            disabled={disabled}
+            onChange={(response) =>
+              controller.edit(item.id, response, value.flagged)
+            }
+          />
+          <button
+            className="clear-answer"
+            disabled={disabled || !value.response}
+            onClick={() => controller.edit(item.id, null, value.flagged)}
+          >
+            <Eraser size={16} /> Xóa câu trả lời
+          </button>
+          <div className="exam-row question-actions">
             <Button
               variant="secondary"
               disabled={state.currentIndex === 0}
-              onClick={() => controller.navigate(state.currentIndex - 1)}
+              onClick={() => navigateQuestion(state.currentIndex - 1)}
             >
-              Câu trước
+              <ArrowLeft size={17} /> Câu trước
             </Button>
             <Button
-              variant="secondary"
-              disabled={state.currentIndex === payload.items.length - 1}
-              onClick={() => controller.navigate(state.currentIndex + 1)}
+              disabled={last && !canJump}
+              onClick={() =>
+                navigateQuestion(canJump ? firstBlank : state.currentIndex + 1)
+              }
             >
-              Câu tiếp
+              {canJump ? 'Câu còn trống' : 'Câu tiếp'} <ArrowRight size={17} />
             </Button>
           </div>
-        </div>
-        <aside className="exam-sidebar">
-          <h2>Danh sách câu</h2>
-          <div className="desktop-question-nav">
-            {' '}
-            <div className="question-nav">
-              {payload.items.map((entry, index) => (
-                <button
-                  key={entry.id}
-                  className={`question-number ${state.responses[entry.id]?.response ? 'answered' : ''}`}
-                  aria-label={`Câu ${index + 1}${state.responses[entry.id]?.flagged ? ' — đánh dấu' : ''}`}
-                  aria-current={
-                    state.currentIndex === index ? 'step' : undefined
-                  }
-                  onClick={() => controller.navigate(index)}
-                >
-                  {index + 1}
-                  {state.responses[entry.id]?.flagged ? ' ⚑' : ''}
-                </button>
-              ))}
-            </div>
-          </div>
-          <p>Ô có dấu ⚑ cần xem lại.</p>
-          <Button
-            variant="secondary"
-            disabled={
-              state.sync === 'saving' ||
-              state.recovery.length > 0 ||
-              state.needsResolution
-            }
-            onClick={() => controller.reconnect()}
-          >
-            Đồng bộ ngay
-          </Button>
-          <Button
-            disabled={
-              state.sync === 'saving' ||
-              state.recovery.length > 0 ||
-              state.needsResolution ||
-              state.ended
-            }
-            onClick={() => setConfirm('submit')}
-          >
-            Nộp bài
-          </Button>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={events}
-              onChange={(event) => setEvents(event.target.checked)}
-            />
-            Cho phép ghi nhận số lần rời tab/toàn màn hình
-          </label>
-          <p className="development-note">
-            Sự kiện chỉ mang tính tham khảo; không tự trừ điểm hoặc kết luận
-            gian lận.
-          </p>
-        </aside>
+        </article>
+        <ExamNavigator
+          state={state}
+          counts={counts}
+          seconds={
+            payload.deadline_at
+              ? (seconds ?? remainingSeconds(payload.deadline_at, state.anchor))
+              : null
+          }
+          navigate={navigateQuestion}
+          onSubmit={() => setConfirm('submit')}
+          events={events}
+          setEvents={setEvents}
+        />
       </div>
-      <dialog
-        ref={navDialog}
-        className="exam-nav-dialog"
-        aria-labelledby="exam-nav-title"
-        onCancel={() => setNavOpen(false)}
-      >
-        <h2 id="exam-nav-title">Danh sách câu</h2>{' '}
-        <div className="question-nav">
-          {payload.items.map((entry, index) => (
-            <button
-              key={entry.id}
-              className={`question-number ${state.responses[entry.id]?.response ? 'answered' : ''}`}
-              aria-label={`Câu ${index + 1}${state.responses[entry.id]?.flagged ? ' — đánh dấu' : ''}`}
-              aria-current={state.currentIndex === index ? 'step' : undefined}
-              onClick={() => {
-                controller.navigate(index)
-                setNavOpen(false)
-              }}
-            >
-              {index + 1}
-              {state.responses[entry.id]?.flagged ? ' ⚑' : ''}
-            </button>
-          ))}
-        </div>
-        <Button variant="secondary" onClick={() => setNavOpen(false)}>
-          Đóng danh sách câu
-        </Button>
-      </dialog>
       <ConfirmDialog
         open={Boolean(confirm)}
+        busy={state.submitting}
         title={
           confirm === 'submit'
             ? 'Nộp và chốt bài?'
@@ -373,6 +355,16 @@ export default function AttemptPage() {
         onCancel={() => setConfirm(null)}
         onConfirm={confirmAction}
       >
+        {confirm === 'submit' && (
+          <div className="submit-counts">
+            <span>
+              Chưa trả lời <strong>{counts.blank}</strong>
+            </span>
+            <span>
+              <Flag size={15} /> Đánh dấu <strong>{counts.flagged}</strong>
+            </span>
+          </div>
+        )}
         <p>
           {confirm === 'submit'
             ? `Bạn đã trả lời ${answered}/${payload.items.length} câu. Sau khi chốt không thể sửa đáp án.`

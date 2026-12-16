@@ -53,7 +53,7 @@ test('Supabase Phase 3: start/save/submit races, cutoff after lock, JWT isolatio
     const subject = await anon
       .from('subjects')
       .select('id')
-      .eq('slug', 'javascript')
+      .eq('slug', 'toan-hoc')
       .single()
     assert.ifError(subject.error)
     const bank = await ok(author, 'create_question_bank', {

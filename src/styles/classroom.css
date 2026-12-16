@@ -1,0 +1,670 @@
+/* Class detail and assigned quizzes inherit the workspace theme. */
+.room-page {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.room-page svg {
+  flex: none;
+}
+.room-page .quiz-cover {
+  min-height: 188px;
+  padding: clamp(22px, 3cqw, 32px);
+  background: linear-gradient(108deg, var(--banner), var(--surface) 78%);
+}
+.room-page .quiz-cover:after {
+  width: min(47%, 414px);
+  height: min(100%, 26cqw);
+  margin-block: auto;
+  background-position: 76% center;
+  mask-image:
+    linear-gradient(to right, transparent, black 34%),
+    linear-gradient(to bottom, transparent, black 8%, black 92%, transparent);
+  mask-composite: intersect;
+}
+.room-page .class-cover {
+  margin-bottom: 0;
+}
+.class-cover + .room-note,
+.room-tools {
+  margin-top: var(--space);
+}
+.room-page .class-cover:after {
+  background-image: url('../assets/learning/classroom.webp');
+}
+.room-page .quiz-cover h1 {
+  font-size: clamp(26px, 3.5cqw, 35px);
+  margin: 12px 0;
+}
+.room-page .quiz-cover p {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  white-space: pre-line;
+}
+.room-page .quiz-byline span {
+  min-width: 0;
+}
+.room-page .room-state,
+.room-page .room-state svg {
+  color: var(--tone);
+  font-weight: 600;
+}
+.room-toolbar,
+.room-toolbar a,
+.room-tools a,
+.room-danger,
+.room-filters,
+.room-section-head,
+.homework-grades,
+.homework-grades a,
+.homework-due span,
+.room-history a,
+.room-recipients summary,
+.room-picker label,
+.room-tip,
+.room-review,
+.room-page dl:not(.quiz-metrics) > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.room-toolbar,
+.room-section-head,
+.room-page dl:not(.quiz-metrics) > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.room-toolbar {
+  margin-bottom: 14px;
+}
+.learning .room-toolbar a:not(.button) {
+  font-size: 14px;
+  color: var(--muted);
+  min-height: 40px;
+}
+.learning .room-toolbar a:not(.button):hover {
+  color: var(--accent);
+}
+.room-toolbar .button {
+  min-height: 40px;
+  padding: 8px 14px;
+  color: var(--accent);
+}
+.room-section {
+  margin-top: 26px;
+  scroll-margin-top: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.room-section-head {
+  gap: 12px;
+}
+.learning .room-section-head .study-subheading {
+  margin: 0;
+}
+.room-section-head h2 > svg {
+  color: var(--accent);
+}
+.room-filters,
+.room-search {
+  min-width: 0;
+}
+.room-search {
+  position: relative;
+  width: 218px;
+  max-width: 100%;
+}
+.room-search svg {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.room-page .room-search input[type='search'] {
+  padding-left: 38px;
+  font-size: 14px;
+}
+.room-filters select {
+  width: auto;
+  flex: none;
+  font-size: 14px;
+}
+.room-tools .study-actions {
+  gap: 10px;
+}
+.room-tools .button {
+  padding: 10px 15px;
+  min-height: 44px;
+}
+.room-tools .button-secondary[aria-expanded='true'] {
+  background: var(--soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.room-tools a {
+  margin-left: auto;
+  padding: 9px 3px;
+  font-size: 14px;
+}
+.room-tools .study-panel {
+  margin-top: 14px;
+}
+.room-danger {
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+.room-danger:hover {
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+}
+.room-note {
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--blue-ink);
+  font-size: 14px;
+  margin-bottom: var(--space);
+}
+.room-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.room-form > button {
+  justify-self: start;
+}
+.room-form > p,
+.room-picker p,
+.room-muted,
+.room-recipients p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.room-dates,
+.room-code {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 16px;
+}
+.room-code {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.room-code input[readonly] {
+  font-family: monospace;
+  color: var(--accent);
+}
+.room-form .checkbox-label {
+  align-items: center;
+}
+.room-form input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+}
+.room-picker {
+  padding: 10px;
+  font-size: 14px;
+}
+.room-picker > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 5px;
+  max-height: 245px;
+  overflow: auto;
+}
+.room-picker label {
+  padding: 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.room-picker label:is(:hover, :has(:checked)) {
+  background: var(--soft);
+  color: var(--blue-ink);
+}
+.room-roster {
+  margin-top: 26px;
+  scroll-margin-top: 18px;
+}
+.room-roster .room-section-head {
+  margin-bottom: 15px;
+}
+.room-person,
+.room-history article {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.room-person:last-child,
+.room-history article:last-child {
+  padding-bottom: 0;
+}
+.room-person .study-icon {
+  border-radius: 50%;
+  font-weight: 700;
+}
+.room-person h3 {
+  margin: 0 0 3px;
+  font-size: 16px;
+}
+.room-person p,
+.room-history article p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.room-person .button {
+  min-height: 40px;
+  padding: 8px 12px;
+}
+.homework-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+.homework-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+  box-shadow: var(--lift);
+}
+.homework-card h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+.learning .homework-name a:not(.button) {
+  font-weight: 700;
+  color: var(--text);
+}
+.learning .homework-name a:not(.button):hover {
+  color: var(--accent);
+}
+.homework-name a:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+}
+.homework-name svg {
+  position: absolute;
+  right: var(--space);
+  top: calc(var(--space) + 14px);
+  color: var(--accent);
+}
+.homework-name p,
+.homework-due,
+.homework-grades {
+  font-size: 13px;
+  color: var(--muted);
+}
+.homework-due {
+  padding-right: 34px;
+}
+.homework-due time {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 5px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.homework-due svg {
+  color: var(--accent);
+}
+.homework-grades {
+  grid-column: 1/-1;
+  gap: 14px 32px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.homework-grades > div {
+  width: min(225px, 100%);
+}
+.homework-grades > div span {
+  display: flex;
+  justify-content: space-between;
+}
+.homework-grades progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--soft);
+  border: 0;
+}
+.homework-grades progress::-webkit-progress-bar {
+  background: var(--soft);
+}
+.homework-grades progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: 10px;
+}
+.homework-grades progress::-moz-progress-bar {
+  background: var(--primary);
+}
+.homework-grades strong {
+  color: var(--text);
+  margin-left: 5px;
+}
+.homework-grades a,
+.room-history a {
+  position: relative;
+  margin-left: auto;
+  min-height: 38px;
+  font-size: 14px;
+}
+.homework-grades a:hover,
+.room-history a:hover {
+  text-decoration: underline;
+}
+
+/* Assignment information and actions */
+.room-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(302px, 37%);
+  align-items: start;
+  gap: var(--space);
+  margin-top: var(--space);
+}
+.room-sidebar {
+  min-width: 0;
+}
+.room-page dl:not(.quiz-metrics) {
+  margin: 16px 0;
+  font-size: 14px;
+}
+.room-page dl:not(.quiz-metrics) > div {
+  padding: 9px 0;
+}
+.room-page dl:not(.quiz-metrics) > div + div {
+  border-top: 1px solid var(--line);
+}
+.room-page dl:not(.quiz-metrics) dt {
+  color: var(--muted);
+}
+.room-page dl:not(.quiz-metrics) dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.room-tip,
+.room-review {
+  align-items: flex-start;
+}
+.room-tip svg {
+  color: var(--accent);
+  margin-top: 3px;
+}
+.room-review {
+  padding: 15px;
+  background: var(--soft);
+  margin-top: 18px;
+  border-radius: 13px;
+  font-size: 14px;
+}
+.room-review svg {
+  color: var(--orange);
+}
+.room-review p {
+  margin-top: 3px;
+  color: var(--muted);
+}
+.learning .room-access {
+  background: linear-gradient(145deg, var(--soft), var(--surface) 55%);
+  border-color: color-mix(in srgb, var(--accent) 23%, var(--line));
+}
+.room-access > p {
+  margin-top: 14px;
+}
+.room-access > .button {
+  width: 100%;
+  min-height: 48px;
+  padding-inline: 10px;
+}
+.room-access > p + .button {
+  margin-top: 16px;
+}
+.room-access > .room-danger {
+  margin: 12px auto 0;
+}
+.room-recipients {
+  border-bottom: 1px solid var(--line);
+  margin-top: 6px;
+}
+.room-recipients summary {
+  list-style: none;
+  min-height: 50px;
+  font-size: 14px;
+  font-weight: 600;
+  justify-content: center;
+}
+.room-recipients summary::-webkit-details-marker {
+  display: none;
+}
+.room-recipients[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.room-recipients form {
+  margin: 14px 0;
+}
+.room-history,
+.room-description {
+  margin: var(--space) 0;
+}
+.room-description summary {
+  font-weight: 600;
+  padding: 0;
+}
+.learning .room-page :is(.room-history, .room-description) h2,
+.room-description[open] summary {
+  margin-bottom: 14px;
+}
+.room-history article:first-of-type {
+  border: 0;
+  padding-top: 4px;
+}
+.room-page .ranking-class {
+  margin-top: 24px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .room-page .homework-card {
+    transition:
+      box-shadow 0.2s,
+      border-color 0.2s;
+  }
+  .room-tools > .study-panel:not([hidden]),
+  .room-columns,
+  .room-history,
+  .room-section {
+    animation: room-in 0.32s ease-out;
+  }
+  @keyframes room-in {
+    from {
+      transform: translateY(7px);
+    }
+  }
+}
+@container (max-width:740px) {
+  .room-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .room-sidebar {
+    grid-row: 1;
+  }
+  .room-page .quiz-cover {
+    min-height: 163px;
+  }
+  .room-tools a {
+    margin-left: 0;
+  }
+  .room-filters {
+    width: 100%;
+  }
+  .room-filters .room-search {
+    flex: 1;
+  }
+}
+@container (max-width:600px) {
+  .room-page .quiz-cover {
+    min-height: 152px;
+    padding: 18px 16px;
+  }
+  .room-page .quiz-cover:after {
+    inset: 0 0 auto auto;
+    width: 43%;
+    height: min(27cqw, 118px);
+    margin: 0;
+    mask-image:
+      linear-gradient(to right, transparent, black 32%),
+      linear-gradient(to top, transparent, black 22%);
+  }
+  .room-page .quiz-cover > div {
+    width: 100%;
+  }
+  .room-page .quiz-cover :is(h1, .quiz-subject) {
+    padding-right: 36%;
+  }
+  .room-page .quiz-cover .quiz-subject {
+    font-size: 12px;
+  }
+  .room-page .quiz-cover .quiz-byline {
+    font-size: 12px;
+    gap: 6px 12px;
+  }
+  .room-page .quiz-cover h1 {
+    font-size: clamp(21px, 5cqw, 26px);
+  }
+  .room-page .quiz-cover p {
+    font-size: 13px;
+  }
+  .room-toolbar .button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .room-page .study-actions {
+    gap: 8px;
+  }
+  .room-tools > .study-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .room-tools > .study-actions > * {
+    font-size: 13px;
+    justify-content: center;
+    padding: 9px 6px;
+    gap: 6px;
+  }
+  .room-tools > .study-actions > a {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .room-dates,
+  .room-code {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .room-filters select {
+    width: 47%;
+    font-size: 13px;
+    padding-inline: 7px;
+  }
+  .room-person,
+  .room-history article,
+  .homework-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px 12px;
+  }
+  .homework-name {
+    padding-right: 18px;
+  }
+  .homework-name h3 {
+    font-size: 16px;
+  }
+  .homework-name svg {
+    top: var(--space);
+  }
+  .homework-due,
+  .room-person button,
+  .room-history a {
+    grid-column: 1/-1;
+  }
+  .homework-due {
+    display: flex;
+    align-items: center;
+    gap: 5px 10px;
+    padding: 0;
+    flex-wrap: wrap;
+  }
+  .homework-due time {
+    font-size: 13px;
+    margin: 0;
+  }
+  .homework-grades {
+    gap: 10px;
+  }
+  .homework-grades > div {
+    width: 100%;
+  }
+  .homework-grades a {
+    font-size: 13px;
+  }
+  .room-person button,
+  .room-history a {
+    justify-self: end;
+  }
+}
+@media (max-width: 620px) {
+  .room-page .quiz-metrics > div {
+    padding-inline: 56px 6px;
+  }
+  .room-page .quiz-metrics dd {
+    font-size: 14px;
+  }
+}
+@container (max-width:360px) {
+  .room-tools > .study-actions svg {
+    display: none;
+  }
+  .room-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .room-filters select,
+  .room-filters .room-search {
+    width: 100%;
+  }
+  .room-page .quiz-metrics svg {
+    width: 30px;
+    height: 30px;
+    left: 8px;
+    padding: 6px;
+  }
+  .room-page .quiz-metrics > div {
+    padding-left: 44px;
+  }
+  .room-page dl:not(.quiz-metrics) > div {
+    font-size: 13px;
+  }
+}
+
+.quick-assignment-panel:not([hidden]) {
+  display: grid;
+  gap: var(--space);
+  margin-block-start: var(--space);
+}
+
+.quick-assignment-panel > label {
+  max-inline-size: 32rem;
+}

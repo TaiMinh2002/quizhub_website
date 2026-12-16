@@ -70,10 +70,9 @@ export default function LoginPage() {
           {busy ? 'Đang đăng nhập…' : 'Đăng nhập bằng email'}
         </Button>
       </form>
-      <p className="development-note">
-        Email không hiển thị trong danh mục công khai. Nếu quên mật khẩu, hãy
-        liên hệ quản trị viên.
-      </p>
+      <Link to={`/forgot-password?returnTo=${encodeURIComponent(returnTo)}`}>
+        Quên mật khẩu?
+      </Link>
       <p>
         Chưa có tài khoản?{' '}
         <Link to={`/register?returnTo=${encodeURIComponent(returnTo)}`}>

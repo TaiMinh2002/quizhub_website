@@ -64,7 +64,9 @@ Assignment FK pin đúng quiz/version và người được giao; context trigge
 
 Khóa advisory lớp luôn trước attempt row cho learner write/start và teacher roster/finalize. Remove thu hồi snapshot, khóa/chốt ongoing từ committed responses tại cutoff, audit; không nhận late payload. Restore lớp cần explicit add lại assignment, count đã dùng không reset và revoked attempt không sống lại. Cancel/class archive giữ ongoing hợp lệ, dừng new starts. Hide/account/teacher revoke vẫn chặn ghi. Own history/review giữ đúng release policy sau removal.
 
-Teacher chỉ nhận điểm/lượt trong assignment lớp mình; creator ngoài lớp vẫn aggregate free attempts. Assignment leaderboard opt-in, membership scoped, version pin và global release gate. Query cache có user key, refetch focus, mutations invalidate scope/cache liên quan; không lưu mã/roster/gradebook vào browser storage.
+Giáo viên quản lý lớp đọc điểm, trạng thái lượt và chi tiết bài đã nộp trong bài được giao. RPC chi tiết xác minh lớp, bài giao, phiên bản và lượt nộp, rồi trả câu trả lời và điểm từng câu từ snapshot. Đáp án chuẩn và lời giải tiếp tục nằm trong các RPC editor hoặc review đã được cấp quyền. Tác giả xem thống kê gộp của lượt làm tự do. RPC bài nộp qua mã chỉ mở cho chủ đề và giới hạn theo phiên bản đã ghim, trạng thái đã nộp và phạm vi ngoài lớp. Payload chỉ gồm tên hiển thị, câu trả lời và điểm. Leaderboard giữ phạm vi lớp, phiên bản và chính sách công bố. Cache theo tài khoản và làm mới khi trở lại trang. Mã lớp, danh sách học sinh và bảng điểm chỉ lưu trong bộ nhớ phiên.
+
+Nhận xét chung và nhận xét từng câu được lưu riêng theo lượt đã nộp. RPC ghi nhận xét kiểm tra giáo viên quản lý lớp, mã từng câu trong lượt và revision. RPC kết quả của học sinh chỉ trả nhận xét thuộc lượt của chính học sinh khi chính sách cho phép xem chi tiết. Nhận xét hiển thị dưới dạng văn bản và điểm do máy chủ chấm.
 
 SQL/PGlite, browser fixtures và các suite JWT/Auth/PostgREST local đã pass, gồm advisory-lock race thật. Live Phase5 suite xếp một learner save chờ transaction teacher remove để kiểm tra không ghi bằng quyền cũ khi lock được nhả; đã chạy đạt trên local disposable DB.
 

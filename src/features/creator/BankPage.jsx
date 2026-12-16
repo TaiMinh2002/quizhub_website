@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { getTaxonomy } from '../catalog/api'
+import { useTopics } from '../catalog/api'
 import { rpc } from '../../lib/rpc'
 import { errorMessage } from '../../lib/errors'
 import { Button } from '../../components/ui/Button'
@@ -76,7 +75,7 @@ export default function BankPage() {
       p_topic_id: topic || null,
     },
   )
-  const taxonomy = useQuery({ queryKey: ['taxonomy'], queryFn: getTaxonomy })
+  const topicQuery = useTopics(bank.data?.bank.subject_id)
   const [editing, setEditing] = useState(null),
     [editingGroup, setEditingGroup] = useState(null),
     [confirm, setConfirm] = useState(null)
@@ -90,10 +89,7 @@ export default function BankPage() {
       />
     )
   const { bank: details, groups } = bank.data
-  const topics =
-    taxonomy.data?.topics.filter(
-      (topic) => topic.subject_id === details.subject_id,
-    ) || []
+  const topics = topicQuery.data || []
   async function saveQuestion(payload) {
     const result = await action.run(() =>
       rpc('save_question', {
@@ -197,6 +193,12 @@ export default function BankPage() {
         </>
       )}
       <p role="status">{action.message}</p>
+      {topicQuery.isError && (
+        <ErrorState
+          message="Chưa tải được danh sách chủ đề."
+          onRetry={() => topicQuery.refetch()}
+        />
+      )}
       {editing && !details.archived_at && (
         <QuestionEditor
           key={editing.id || 'new'}

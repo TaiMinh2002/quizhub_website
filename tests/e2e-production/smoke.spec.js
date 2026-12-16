@@ -132,6 +132,8 @@ test('production CSP permits lazy math/code and local workbook Worker without ev
       ]
     else if (name === 'import_questions')
       data = { inserted_count: 1, replayed: false }
+    else if (name === 'list_student_notifications')
+      data = { unread_count: 0, total: 0, items: [] }
     else throw new Error(`Unexpected production smoke ${name}`)
     return route.fulfill({
       status: 200,

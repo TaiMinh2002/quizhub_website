@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { getTaxonomy } from '../catalog/api'
+import { getTaxonomy, useTopics } from '../catalog/api'
 import { rpc } from '../../lib/rpc'
 import { errorMessage } from '../../lib/errors'
 import { Button } from '../../components/ui/Button'
@@ -13,6 +13,7 @@ import { useCreatorAction, useCreatorQuery } from './useCreator'
 import { QuizConfigFields } from './QuizConfigFields'
 import { configSchema, moveQuestionBlock, dropQuestionBlock } from './schemas'
 import { GeneratorPanel } from '../tools/GeneratorPanel'
+import { PublishedQuizAssignment } from '../classroom/PublishedQuizAssignment'
 import { ShareCode } from './ShareCode'
 function Editor({ initial, onReload }) {
   const quizId = initial.quiz.id
@@ -36,6 +37,7 @@ function Editor({ initial, onReload }) {
   )
   const action = useCreatorAction()
   const taxonomy = useQuery({ queryKey: ['taxonomy'], queryFn: getTaxonomy })
+  const topics = useTopics(step === 2 ? config.subject_id : null)
   const banks = useCreatorQuery(['banks-picker'], 'list_my_question_banks', {
     p_limit: 50,
   })
@@ -193,7 +195,7 @@ function Editor({ initial, onReload }) {
             <QuizConfigFields
               config={config}
               onChange={setConfig}
-              subjects={taxonomy.data?.subjects || []}
+              taxonomy={taxonomy.data}
               lockSubject={items.length > 0}
             />
             {taxonomy.isError && (
@@ -240,17 +242,19 @@ function Editor({ initial, onReload }) {
                   onRetry={() => banks.refetch()}
                 />
               )}
+              {topics.isError && (
+                <ErrorState
+                  message="Chưa tải được danh sách chủ đề."
+                  onRetry={() => topics.refetch()}
+                />
+              )}
               <GeneratorPanel
                 key={bankId}
                 quizId={quizId}
                 bankId={bankId}
                 revision={revision}
                 dirty={dirty}
-                topics={
-                  taxonomy.data?.topics.filter(
-                    (t) => t.subject_id === config.subject_id,
-                  ) || []
-                }
+                topics={topics.data || []}
                 onReload={reload}
               />
               {bankId &&
@@ -417,12 +421,7 @@ function Editor({ initial, onReload }) {
         )}
         {step === 3 && (
           <div className="form-panel">
-            <QuizConfigFields
-              settings
-              config={config}
-              onChange={setConfig}
-              subjects={[]}
-            />
+            <QuizConfigFields settings config={config} onChange={setConfig} />
           </div>
         )}
         {step === 4 && (
@@ -506,6 +505,11 @@ function Editor({ initial, onReload }) {
           <p>
             <Link to={`/quiz/${quizId}`}>Xem thông tin đề đã xuất bản</Link>
           </p>
+          <PublishedQuizAssignment
+            key={'assign-' + initial.quiz.current_version_id}
+            quizId={quizId}
+            versionId={initial.quiz.current_version_id}
+          />
           {initial.published_visibility === 'unlisted' && (
             <ShareCode key={initial.quiz.current_version_id} quizId={quizId} />
           )}

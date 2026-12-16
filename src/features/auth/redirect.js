@@ -8,6 +8,9 @@ export function safeReturnTo(value) {
   )
     return '/dashboard'
   const path = value.split(/[?#]/)[0]
-  if (['/login', '/register', '/auth/callback'].includes(path)) return '/dashboard'
+  if (
+    ['/login', '/register', '/forgot-password', '/auth/callback'].includes(path)
+  )
+    return '/dashboard'
   return value
 }

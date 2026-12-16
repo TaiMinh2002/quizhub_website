@@ -1,11 +1,15 @@
 # Triển khai static site
 
+## Website QuizHub — 15/12/2026
+
+Website đang chạy trên [Cloudflare Pages](https://quizhub-taiminh.pages.dev). Dự án Pages tên `quizhub-taiminh`, nhánh production `main`. Bản đầu được tải trực tiếp từ `dist` bằng Wrangler. Site URL và callback HTTPS cùng tên miền đã được cập nhật trong Supabase Auth. Kết quả kiểm thử trên URL công khai nằm trong [trạng thái triển khai](IMPLEMENTATION_STATUS.md#giao-diện-trên-cloudflare-pages--15122026).
+
 ## Cập nhật hosted/email-password — 13/12/2026
 
 Dùng Supabase hosted và hai biến public trong `.env.example`, không Docker/CLI local. Cài schema trước user theo [SETUP_SUPABASE.md](SETUP_SUPABASE.md). Password login không cần Google client hoặc OAuth callback; tạo tài khoản email đã xác nhận, kiểm thử password login/profile/RLS và hai user riêng trước khi phát hành. Cần build lại sau đổi URL/key để CSP khớp project. Các gate Google/local bên dưới là lịch sử; hosted login, headers/HTTPS và nghiệp vụ trên project/site đích vẫn pending cho đến khi chạy thật.
 
 
-**Trạng thái:** chưa deploy. Bản build đã có mã Phase 0–6, nhưng JWT/race/load/live UI và fixture restore trên Supabase local đã pass; Google OAuth local1 account đã pass; hosting/production OAuth vẫn pending. Hướng dẫn dưới đây chỉ thực hiện khi các cổng nghiệm thu và bảo mật đã đạt. Chi tiết ở [mục 16.3 của plan](../QUIZHUB_PROJECT_PLAN.md).
+**Trạng thái tại thời điểm 13/12/2026:** bản build Phase 0–6 đã có. Các bài kiểm thử JWT, race, load, live UI và khôi phục fixture trên Supabase local đã đạt. Ghi nhận Google OAuth ở môi trường local được lưu để tham chiếu. Chi tiết ở [mục 16.3 của plan](../QUIZHUB_PROJECT_PLAN.md).
 
 ## Điều kiện trước khi triển khai
 
@@ -13,7 +17,7 @@ Dùng Supabase hosted và hai biến public trong `.env.example`, không Docker/
 - Supabase migration/RLS/RPC đã được kiểm chứng ở local hoặc test project; Google OAuth, callback và admin bootstrap được chuẩn bị có kiểm soát.
 - Không có secret, key riêng tư, answer key hoặc dữ liệu test nhạy cảm trong bundle `dist/`.
 
-## Cloudflare Pages Free (dự kiến)
+## Cloudflare Pages Free
 
 1. Dùng build command `npm run build`, output directory `dist`, runtime Node tương thích Vite hiện tại.
 2. Cấu hình `VITE_SUPABASE_URL` và `VITE_SUPABASE_PUBLISHABLE_KEY` như public build config; không đặt secret ở biến `VITE_`.
@@ -33,4 +37,4 @@ CSP không dùng unsafe-eval; Zod chạy jitless. Style inline được cho phé
 
 Cloudflare Pages có SPA fallback khi không có asset/custom 404 tương ứng; không thêm `404.html` ở top-level cho SPA này. Không thêm rewrite toàn bộ asset path. Kiểm tra lại bằng [hướng dẫn serving Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/) và [headers](https://developers.cloudflare.com/pages/configuration/headers/) của Cloudflare; preview local không kiểm chứng cấu hình CDN thực tế.
 
-Trước release cần: 7 migration + JWT/race/load pass trên local, backup/restore rehearsal theo [OPERATIONS.md](OPERATIONS.md), OAuth thật, smoke trên hosting được cấp phép, và ghi blocker còn lại. Các kiểm tra local nói trên đã pass ngày12/12/2026 trong phạm vi ghi ở IMPLEMENTATION_STATUS.md. Vẫn là **deploy-ready có điều kiện**, chưa đạt gate production verified; không có URL deploy mới trong lượt này.
+Ghi kết quả nghiệm thu thực tế theo từng đợt trong [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md). Quy trình diễn tập sao lưu và khôi phục nằm trong [OPERATIONS.md](OPERATIONS.md).

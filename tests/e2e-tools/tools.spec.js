@@ -211,6 +211,8 @@ async function fixture(page) {
         details: r.p_details,
         created_at: '2026-12-10T00:00:00Z',
       }))
+    else if (name === 'list_student_notifications')
+      data = { unread_count: 0, total: 0, items: [] }
     else throw new Error(`Unexpected Phase4 RPC ${name}`)
     return route.fulfill({
       status: 200,
@@ -354,6 +356,7 @@ test('favorite, review text safety, report and opt-in leaderboard display', asyn
   await page.goto(`/quiz/${quiz}`)
   await page.getByRole('button', { name: 'Yêu thích', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Bỏ yêu thích' })).toBeVisible()
+  await page.getByRole('radio', { name: '4 sao' }).check()
   await page
     .getByLabel('Nhận xét')
     .fill('<img src=x onerror="window.injected=true">')
@@ -364,6 +367,14 @@ test('favorite, review text safety, report and opt-in leaderboard display', asyn
     }),
   ).toBeVisible()
   expect(await page.evaluate(() => window.injected)).toBeUndefined()
+  expect(state.review.rating).toBe(4)
+  await page.getByRole('button', { name: 'Xóa đánh giá' }).click()
+  await page.getByRole('button', { name: 'Hủy', exact: true }).click()
+  expect(state.review.rating).toBe(4)
+  await page.getByRole('button', { name: 'Xóa đánh giá' }).click()
+  await page.getByRole('button', { name: 'Xác nhận', exact: true }).click()
+  await expect(page.getByText('Chưa có đánh giá.')).toBeVisible()
+  expect(state.review).toBeNull()
   await page.getByText('Báo cáo nội dung', { exact: true }).first().click()
   await page.getByLabel('Chi tiết').first().fill('Please check')
   await page.getByRole('button', { name: 'Gửi báo cáo' }).first().click()

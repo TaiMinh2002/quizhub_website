@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCreatorQuery } from '../creator/useCreator'
-import { getTaxonomy } from '../catalog/api'
+import { useTopics } from '../catalog/api'
 import { QueryState } from '../community/QueryState'
 import { compileRow, makeBatches } from './importRows'
 import { rpc } from '../../lib/rpc'
@@ -13,7 +13,7 @@ export default function ImportPage() {
   const bank = useCreatorQuery(['bank', id], 'get_my_question_bank', {
     p_bank_id: id,
   })
-  const taxonomy = useQuery({ queryKey: ['taxonomy'], queryFn: getTaxonomy })
+  const topicQuery = useTopics(bank.data?.bank.subject_id)
   const [rows, setRows] = useState([]),
     [batches, setBatches] = useState(null),
     [skip, setSkip] = useState(false),
@@ -28,10 +28,7 @@ export default function ImportPage() {
     },
     [],
   )
-  const topics =
-    taxonomy.data?.topics.filter(
-      (t) => t.subject_id === bank.data?.bank.subject_id,
-    ) || []
+  const topics = topicQuery.data || []
   // Compile once per edit, freeze UUIDs and payloads for all retry requests.
   const [compiled, setCompiled] = useState([])
   function preview(next) {
@@ -125,7 +122,7 @@ export default function ImportPage() {
           data.bank.archived_at ? (
             <p>Ngân hàng đã lưu trữ.</p>
           ) : (
-            <QueryState query={taxonomy}>
+            <QueryState query={topicQuery}>
               {() => (
                 <>
                   <button

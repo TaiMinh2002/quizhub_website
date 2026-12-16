@@ -1,3 +1,4 @@
+import { SubjectOptions } from '../catalog/SubjectOptions'
 import { difficulties } from './schemas'
 function localDateTime(value) {
   if (!value) return ''
@@ -9,9 +10,10 @@ function localDateTime(value) {
 export function QuizConfigFields({
   config,
   onChange,
-  subjects,
+  taxonomy,
   settings = false,
   lockSubject = false,
+  showVisibility = true,
 }) {
   const field = (name, value) => onChange({ ...config, [name]: value })
   if (!settings)
@@ -44,11 +46,7 @@ export function QuizConfigFields({
             onChange={(event) => field('subject_id', event.target.value)}
           >
             <option value="">Chọn môn học</option>
-            {subjects.map((subject) => (
-              <option key={subject.id} value={subject.id}>
-                {subject.name}
-              </option>
-            ))}
+            <SubjectOptions taxonomy={taxonomy} />
           </select>
         </label>
         <label>
@@ -87,17 +85,12 @@ export function QuizConfigFields({
           <option value="exam">Thi có thời gian</option>
         </select>
       </label>
-      <label>
-        Quyền truy cập
-        <select
+      {showVisibility && (
+        <QuizVisibility
           value={config.visibility}
-          onChange={(event) => field('visibility', event.target.value)}
-        >
-          <option value="private">Riêng tư</option>
-          <option value="unlisted">Chia sẻ bằng mã</option>
-          <option value="public">Công khai</option>
-        </select>
-      </label>
+          onChange={(value) => field('visibility', value)}
+        />
+      )}
       <label>
         Thời lượng (giây; để trống nếu luyện tập không giới hạn)
         <input
@@ -191,5 +184,18 @@ export function QuizConfigFields({
         </label>
       ))}
     </>
+  )
+}
+
+export function QuizVisibility({ value, onChange }) {
+  return (
+    <label>
+      Quyền truy cập
+      <select value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="private">Riêng tư</option>
+        <option value="unlisted">Chia sẻ bằng mã</option>
+        <option value="public">Công khai</option>
+      </select>
+    </label>
   )
 }

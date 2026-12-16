@@ -12,8 +12,9 @@ export function QueryState({ query, children }) {
   return children(query.data)
 }
 export function Pager({ page, setPage, count, limit = 24 }) {
+  if (!page && count < limit) return null
   return (
-    <div className="hero-actions">
+    <div className="hero-actions study-pager">
       <button
         className="button button-secondary"
         disabled={!page}

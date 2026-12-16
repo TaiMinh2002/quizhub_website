@@ -1,3 +1,23 @@
+import {
+  BookOpen,
+  ClipboardList,
+  Folder,
+  Heart,
+  History,
+  House,
+  LayoutDashboard,
+  Library,
+  NotebookPen,
+  School,
+  Shield,
+  UserRound,
+  Flag,
+  Compass,
+  ListChecks,
+  PanelLeft,
+  ChevronDown,
+} from 'lucide-react'
+import { LearnerIdentity } from './StudyUI'
 import { useId, useState } from 'react'
 import { useAuth } from '../../features/auth/authContext'
 import { NavLink, Outlet } from 'react-router-dom'
@@ -5,19 +25,24 @@ export function WorkspaceLayout({ admin = false, moderation = false }) {
   const { profile } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuId = useId()
+  const learning = !admin && !moderation
   return (
-    <div className="workspace">
+    <div className={learning ? 'workspace learning' : 'workspace'}>
       <aside>
-        <h2>
-          {admin ? 'Quản trị' : moderation ? 'Kiểm duyệt' : 'Góc học tập'}
-        </h2>
+        {learning ? (
+          <LearnerIdentity profile={profile} />
+        ) : (
+          <h2>{admin ? 'Quản trị' : 'Kiểm duyệt'}</h2>
+        )}
         <button
           className="workspace-menu-toggle button button-secondary"
           aria-expanded={menuOpen}
           aria-controls={menuId}
           onClick={() => setMenuOpen(!menuOpen)}
         >
-          Menu {admin ? 'quản trị' : moderation ? 'kiểm duyệt' : 'học tập'}
+          <PanelLeft size={18} /> Menu{' '}
+          {admin ? 'quản trị' : moderation ? 'kiểm duyệt' : 'học tập'}
+          {learning && <ChevronDown size={17} />}
         </button>
         <nav
           aria-label="Điều hướng không gian làm việc"
@@ -25,49 +50,93 @@ export function WorkspaceLayout({ admin = false, moderation = false }) {
           className={`workspace-nav ${menuOpen ? 'mobile-open' : ''}`}
           onClick={() => setMenuOpen(false)}
         >
+          {learning && <p className="nav-group">Góc học tập</p>}
           <NavLink
+            end
             to={admin ? '/admin' : moderation ? '/moderation' : '/dashboard'}
           >
-            Tổng quan
+            <LayoutDashboard size={18} /> Tổng quan
           </NavLink>
           {moderation ? (
             <>
-              <NavLink to="/moderation/reports">Hàng đợi báo cáo</NavLink>
-              <NavLink to="/moderation/content">Nội dung</NavLink>
-              <NavLink to="/moderation/audit">Nhật ký kiểm duyệt</NavLink>
+              <NavLink to="/moderation/reports">
+                <Flag size={18} /> Hàng đợi báo cáo
+              </NavLink>
+              <NavLink to="/moderation/content">
+                <BookOpen size={18} /> Nội dung
+              </NavLink>
+              <NavLink to="/moderation/audit">
+                <History size={18} /> Nhật ký kiểm duyệt
+              </NavLink>
             </>
           ) : admin ? (
             <>
-              <NavLink to="/admin/users">Tài khoản</NavLink>
-              <NavLink to="/admin/categories">Danh mục</NavLink>
-              <NavLink to="/admin/usage">Dữ liệu / hạn mức</NavLink>
-              <NavLink to="/admin/audit">Nhật ký</NavLink>
+              <NavLink to="/admin/users">
+                <UserRound size={18} /> Tài khoản
+              </NavLink>
+              <NavLink to="/admin/categories">
+                <Folder size={18} /> Danh mục
+              </NavLink>
+              <NavLink to="/admin/usage">
+                <Library size={18} /> Dữ liệu / hạn mức
+              </NavLink>
+              <NavLink to="/admin/audit">
+                <History size={18} /> Nhật ký
+              </NavLink>
             </>
           ) : (
-            <NavLink to="/profile">Hồ sơ</NavLink>
+            <NavLink to="/profile">
+              <UserRound size={18} /> Hồ sơ
+            </NavLink>
           )}
           {!admin && profile?.role === 'admin' && (
-            <NavLink to="/admin">Quản trị hệ thống</NavLink>
+            <NavLink to="/admin">
+              <Shield size={18} /> Quản trị hệ thống
+            </NavLink>
           )}
-          {!admin && !moderation && (
-            <NavLink to="/history">Lịch sử làm bài</NavLink>
+          {learning && (
+            <NavLink to="/history">
+              <History size={18} /> Lịch sử làm bài
+            </NavLink>
           )}
-          {!admin && !moderation && (
+          {learning && (
             <>
-              <NavLink to="/classes">Lớp học</NavLink>
-              <NavLink to="/review">Ôn câu từng làm sai</NavLink>
-              <NavLink to="/favorites">Đề yêu thích</NavLink>
-              <NavLink to="/reports">Báo cáo của tôi</NavLink>
-              <NavLink to="/creator">Không gian tác giả</NavLink>
-              <NavLink to="/creator/banks">Ngân hàng câu hỏi</NavLink>
-              <NavLink to="/creator/quizzes">Đề của tôi</NavLink>
+              <NavLink to="/classes">
+                <School size={18} /> Lớp học
+              </NavLink>
+              <NavLink to="/review">
+                <ListChecks size={18} /> Ôn câu từng làm sai
+              </NavLink>
+              <NavLink to="/favorites">
+                <Heart size={18} /> Đề yêu thích
+              </NavLink>
+              <NavLink to="/reports">
+                <Flag size={18} /> Báo cáo của tôi
+              </NavLink>
+              <p className="nav-group">Tác giả</p>
+              <NavLink end to="/creator">
+                <NotebookPen size={18} /> Không gian tác giả
+              </NavLink>
+              <NavLink to="/creator/banks">
+                <Library size={18} /> Ngân hàng câu hỏi
+              </NavLink>
+              <NavLink to="/creator/quizzes">
+                <ClipboardList size={18} /> Đề của tôi
+              </NavLink>
             </>
           )}
+          {learning && <p className="nav-group">Liên kết</p>}
           {['admin', 'moderator'].includes(profile?.role) && !moderation && (
-            <NavLink to="/moderation">Kiểm duyệt</NavLink>
+            <NavLink to="/moderation">
+              <Shield size={18} /> Kiểm duyệt
+            </NavLink>
           )}
-          <NavLink to="/explore">Khám phá đề thi</NavLink>
-          <NavLink to="/">Về trang chủ</NavLink>
+          <NavLink to="/explore">
+            <Compass size={18} /> Khám phá đề thi
+          </NavLink>
+          <NavLink to="/">
+            <House size={18} /> Về trang chủ
+          </NavLink>
         </nav>
       </aside>
       <section>

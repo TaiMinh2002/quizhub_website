@@ -3,7 +3,25 @@ const directory = new URL('../supabase/migrations/', import.meta.url)
 const files = (await readdir(directory))
   .filter((file) => file.endsWith('.sql'))
   .sort()
-if (files.length !== 7)
+if (
+  files.length !== 23 ||
+  files[7] !== '20261214080000_study_paths.sql' ||
+  files[8] !== '20261215090000_sample_library.sql' ||
+  files[9] !== '20261215100000_audio_practice.sql' ||
+  files[10] !== '20261215110000_listening_photos.sql' ||
+  files[11] !== '20261215120000_quick_quiz_authoring.sql' ||
+  files[12] !== '20261215130000_teacher_submission_review.sql' ||
+  files[13] !== '20261215140000_assignment_feedback.sql' ||
+  files[14] !== '20261216000000_student_notifications.sql' ||
+  files[15] !== '20261216010000_code_submissions.sql' ||
+  files[16] !== '20261216020000_code_feedback.sql' ||
+  files[17] !== '20261216030000_code_feedback_notifications.sql' ||
+  files[18] !== '20261216040000_code_submission_export.sql' ||
+  files[19] !== '20261216050000_code_submission_filters.sql' ||
+  files[20] !== '20261216060000_code_submission_sort.sql' ||
+  files[21] !== '20261216070000_code_submission_stats.sql' ||
+  files[22] !== '20261216080000_accent_insensitive_quiz_search.sql'
+)
   throw new Error(
     'Review the migration inventory before generating the initial hosted schema.',
   )
@@ -23,7 +41,28 @@ const seed = await readFile(
   new URL('../supabase/seed.sql', import.meta.url),
   'utf8',
 )
+const paths = await readFile(
+  new URL('../supabase/study_paths.sql', import.meta.url),
+  'utf8',
+)
 await mkdir(new URL('../artifacts/', import.meta.url), { recursive: true })
+await writeFile(
+  new URL('../artifacts/quizhub-study-paths.sql', import.meta.url),
+  [
+    'begin;',
+    chunks[7],
+    paths,
+    `do $$ begin
+      if (select count(*) from private.study_paths) <> 125
+        or (select count(*) from private.study_path_topics) <> 1222
+      then raise exception 'Unexpected study path inventory'; end if;
+    end $$;`,
+    "notify pgrst, 'reload schema';",
+    'commit;',
+    'select count(distinct subject_id) as subjects, count(distinct path_id) as paths, count(distinct topic_id) as topics, count(*) as links from private.study_paths join private.study_path_topics on path_id = id;',
+    '',
+  ].join('\n'),
+)
 await writeFile(
   new URL('../artifacts/hosted-bootstrap.sql', import.meta.url),
   [
@@ -32,11 +71,12 @@ await writeFile(
     ...chunks,
     '-- Source: seed.sql',
     seed,
+    paths,
     "notify pgrst, 'reload schema';",
     'commit;',
     '',
   ].join('\n\n'),
 )
 console.log(
-  'Created artifacts/hosted-bootstrap.sql (7 migrations + taxonomy, one transaction). No database connection was made.',
+  `Created artifacts/hosted-bootstrap.sql (${files.length} migrations + taxonomy) and quizhub-study-paths.sql (upgrade from 7). No database connection was made.`,
 )

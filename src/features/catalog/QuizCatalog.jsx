@@ -1,4 +1,8 @@
+import { StudyPaths } from './StudyPaths'
+import { useTopics } from './api'
+import { SubjectOptions } from './SubjectOptions'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { rpc } from '../../lib/rpc'
 import { errorMessage } from '../../lib/errors'
@@ -10,57 +14,135 @@ import {
   Skeleton,
 } from '../../components/feedback/States'
 import { difficulties } from '../../lib/quizTypes'
-export function QuizCatalog({ taxonomy, categoryId = null, subjectId = null }) {
-  const [input, setInput] = useState(''),
-    [search, setSearch] = useState(''),
-    [page, setPage] = useState(0),
-    [category, setCategory] = useState(''),
-    [subject, setSubject] = useState(''),
-    [topic, setTopic] = useState(''),
-    [difficulty, setDifficulty] = useState(''),
+export function QuizCatalog({
+  taxonomy,
+  search,
+  categoryId = null,
+  subjectId = null,
+}) {
+  const [params, setParams] = useSearchParams()
+  const [difficulty, setDifficulty] = useState(''),
     [sort, setSort] = useState('newest')
-  const effectiveCategory = categoryId || category || null,
-    effectiveSubject = subjectId || subject || null
-  const query = useQuery({
-    queryKey: [
-      'public-quizzes',
-      search,
-      page,
-      effectiveCategory,
-      effectiveSubject,
-      topic,
-      difficulty,
-      sort,
-    ],
-    queryFn: () =>
-      rpc('list_public_quizzes', {
-        p_search: search,
-        p_category_id: effectiveCategory,
-        p_subject_id: effectiveSubject,
-        p_topic_id: topic || null,
-        p_difficulty: difficulty || null,
-        p_sort: sort,
-        p_offset: page * 24,
-        p_limit: 24,
-      }),
+  const category = taxonomy.categories.find(
+    (item) => item.slug === params.get('category'),
+  )
+  const effectiveCategory = subjectId
+    ? null
+    : categoryId || category?.id || null
+  const subject = taxonomy.subjects.find(
+    (item) =>
+      item.slug === params.get('subject') &&
+      (!effectiveCategory || item.category_id === effectiveCategory),
+  )
+  const effectiveSubject = subjectId || subject?.id || null
+  const paths = useQuery({
+    queryKey: ['taxonomy', 'study-paths', effectiveSubject],
+    enabled: Boolean(effectiveSubject),
+    queryFn: () => rpc('get_study_paths', { p_subject_id: effectiveSubject }),
   })
+  const topics = useTopics(effectiveSubject)
+  const path = paths.data?.find((item) => item.slug === params.get('path'))
+  const section = path?.topics.find(
+    (item) => item.section === params.get('section'),
+  )?.section
+  const available = (path?.topics || topics.data || []).filter(
+    (item) => !section || item.section === section,
+  )
+  const topic =
+    available.find((item) => item.slug === params.get('topic'))?.id || ''
+  function updateParams(values) {
+    const next = new URLSearchParams(params)
+    for (const [key, value] of Object.entries(values)) {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
+    setParams(next, { replace: true })
+  }
+  function select(nextPath, nextSection, nextTopic) {
+    updateParams({
+      path: nextPath?.slug,
+      section: nextSection,
+      topic: nextTopic?.slug,
+    })
+  }
+  function changeSubject(subjectId, category = params.get('category')) {
+    updateParams({
+      category,
+      subject: taxonomy.subjects.find((item) => item.id === subjectId)?.slug,
+      path: null,
+      section: null,
+      topic: null,
+    })
+  }
+  const filters = {
+    ...(path && { p_path_id: path.id, p_section: section || null }),
+    p_search: search,
+    p_category_id: effectiveCategory,
+    p_subject_id: effectiveSubject,
+    p_topic_id: topic || null,
+    p_difficulty: difficulty || null,
+    p_sort: sort,
+  }
+  const browser = effectiveSubject && (
+    <>
+      {paths.isPending ? (
+        <Skeleton />
+      ) : paths.isError ? (
+        <ErrorState
+          message="Chưa tải được lộ trình ôn tập."
+          onRetry={() => paths.refetch()}
+        />
+      ) : paths.data.length ? (
+        <StudyPaths
+          paths={paths.data}
+          path={path}
+          section={section}
+          topic={topic}
+          select={select}
+        />
+      ) : (
+        subjectId &&
+        available.length > 0 && (
+          <div className="subject-links">
+            {available.map((item) => (
+              <span key={item.id}>{item.name}</span>
+            ))}
+          </div>
+        )
+      )}
+      {topics.isError && (
+        <ErrorState
+          message="Chưa tải được chủ đề."
+          onRetry={() => topics.refetch()}
+        />
+      )}
+    </>
+  )
+  const waiting =
+    effectiveSubject &&
+    ((params.has('path') && paths.isPending) ||
+      (params.has('topic') && !path && topics.isPending))
   return (
     <section className="catalog-section">
-      <h2>Đề thi đã xuất bản</h2>
+      {subjectId && browser}
+      <h2>{search ? `Kết quả cho “${search}”` : 'Đề thi đã xuất bản'}</h2>
       <form
         className="search-row"
         onSubmit={(event) => {
           event.preventDefault()
-          setSearch(input.trim())
-          setPage(0)
+          const term = event.currentTarget.elements.q.value.trim()
+          updateParams({ q: term })
         }}
       >
         <label>
           Tìm đề thi
           <input
+            type="search"
+            placeholder="Tên hoặc mô tả đề thi"
             maxLength={100}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
+            key={search}
+            name="q"
+            defaultValue={search}
           />
         </label>
         <Button>Tìm đề</Button>
@@ -70,13 +152,15 @@ export function QuizCatalog({ taxonomy, categoryId = null, subjectId = null }) {
           <label>
             Lĩnh vực
             <select
-              value={category}
-              onChange={(event) => {
-                setCategory(event.target.value)
-                setSubject('')
-                setTopic('')
-                setPage(0)
-              }}
+              value={effectiveCategory || ''}
+              onChange={(event) =>
+                changeSubject(
+                  null,
+                  taxonomy.categories.find(
+                    (item) => item.id === event.target.value,
+                  )?.slug || null,
+                )
+              }
             >
               <option value="">Tất cả lĩnh vực</option>
               {taxonomy.categories.map((item) => (
@@ -91,25 +175,14 @@ export function QuizCatalog({ taxonomy, categoryId = null, subjectId = null }) {
           <label>
             Môn học
             <select
-              value={subject}
-              onChange={(event) => {
-                setSubject(event.target.value)
-                setTopic('')
-                setPage(0)
-              }}
+              value={effectiveSubject || ''}
+              onChange={(event) => changeSubject(event.target.value)}
             >
               <option value="">Tất cả môn</option>
-              {taxonomy.subjects
-                .filter(
-                  (item) =>
-                    !effectiveCategory ||
-                    item.category_id === effectiveCategory,
-                )
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
+              <SubjectOptions
+                taxonomy={taxonomy}
+                categoryId={effectiveCategory}
+              />
             </select>
           </label>
         )}
@@ -117,30 +190,28 @@ export function QuizCatalog({ taxonomy, categoryId = null, subjectId = null }) {
           Chủ đề
           <select
             value={topic}
-            disabled={!effectiveSubject}
-            onChange={(event) => {
-              setTopic(event.target.value)
-              setPage(0)
-            }}
+            disabled={!effectiveSubject || !available.length}
+            onChange={(event) =>
+              select(
+                path,
+                section,
+                available.find((item) => item.id === event.target.value),
+              )
+            }
           >
             <option value="">Tất cả chủ đề</option>
-            {taxonomy.topics
-              .filter((item) => item.subject_id === effectiveSubject)
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
+            {available.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
           </select>
         </label>
         <label>
           Độ khó đề
           <select
             value={difficulty}
-            onChange={(event) => {
-              setDifficulty(event.target.value)
-              setPage(0)
-            }}
+            onChange={(event) => setDifficulty(event.target.value)}
           >
             <option value="">Tất cả độ khó</option>
             {Object.entries(difficulties).map(([key, label]) => (
@@ -154,10 +225,7 @@ export function QuizCatalog({ taxonomy, categoryId = null, subjectId = null }) {
           Sắp xếp
           <select
             value={sort}
-            onChange={(event) => {
-              setSort(event.target.value)
-              setPage(0)
-            }}
+            onChange={(event) => setSort(event.target.value)}
           >
             <option value="newest">Mới nhất</option>
             <option value="oldest">Cũ nhất</option>
@@ -165,6 +233,38 @@ export function QuizCatalog({ taxonomy, categoryId = null, subjectId = null }) {
           </select>
         </label>
       </div>
+      {!subjectId && browser}
+      {path && (
+        <p className="study-match" role="status">
+          Đề có câu hỏi liên quan đến{' '}
+          <strong>
+            {available.find((item) => item.id === topic)?.name ||
+              section ||
+              path.name}
+          </strong>
+        </p>
+      )}
+      {!waiting && (
+        <QuizResults key={JSON.stringify(filters)} filters={filters} />
+      )}
+    </section>
+  )
+}
+
+function QuizResults({ filters }) {
+  const pageSize = 24
+  const [page, setPage] = useState(0)
+  const query = useQuery({
+    queryKey: ['public-quizzes', filters, page],
+    queryFn: () =>
+      rpc(filters.p_path_id ? 'list_study_quizzes' : 'list_public_quizzes', {
+        ...filters,
+        p_offset: page * pageSize,
+        p_limit: pageSize,
+      }),
+  })
+  return (
+    <>
       {query.isPending ? (
         <Skeleton />
       ) : query.isError ? (
@@ -183,23 +283,25 @@ export function QuizCatalog({ taxonomy, categoryId = null, subjectId = null }) {
           ))}
         </div>
       )}
-      <div className="hero-actions">
-        <Button
-          variant="secondary"
-          disabled={!page}
-          onClick={() => setPage(page - 1)}
-        >
-          Trang trước
-        </Button>
-        <span aria-live="polite">Trang {page + 1}</span>
-        <Button
-          variant="secondary"
-          disabled={!query.data || query.data.length < 24}
-          onClick={() => setPage(page + 1)}
-        >
-          Trang sau
-        </Button>
-      </div>
-    </section>
+      {(page > 0 || query.data?.length === pageSize) && (
+        <div className="hero-actions">
+          <Button
+            variant="secondary"
+            disabled={!page}
+            onClick={() => setPage(page - 1)}
+          >
+            Trang trước
+          </Button>
+          <span aria-live="polite">Trang {page + 1}</span>
+          <Button
+            variant="secondary"
+            disabled={!query.data || query.data.length < pageSize}
+            onClick={() => setPage(page + 1)}
+          >
+            Trang sau
+          </Button>
+        </div>
+      )}
+    </>
   )
 }

@@ -26,6 +26,7 @@
     "db:bundle": "node scripts/bundle-hosted-sql.mjs"
   },
   "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.1",
     "@hookform/resolvers": "^7.0.13",
     "@radix-ui/react-slot": "^1.5.3",
     "@supabase/supabase-js": "^2.120.0",

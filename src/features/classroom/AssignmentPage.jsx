@@ -1,104 +1,121 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarCheck,
+  CalendarClock,
+  ChartColumn,
+  ChevronDown,
+  CirclePlay,
+  ClipboardList,
+  FileStack,
+  History,
+  Info,
+  Lightbulb,
+  LockKeyhole,
+  School,
+  UserPlus,
+  XCircle,
+} from 'lucide-react'
 import { useClassroomQuery, useClassroomAction } from './useClassroom'
 import { useAuth } from '../auth/authContext'
 import { QueryState, Pager } from '../community/QueryState'
-import { useCommunityQuery } from '../community/useCommunity'
+import { RankingBoard } from '../community/RankingBoard'
 import { ConfirmDialog } from '../../components/feedback/ConfirmDialog'
 import { startRequestId, clearStartRequest } from '../exam/startRequest'
-function AssignmentBoard({ quizId, assignmentId }) {
-  const [page, setPage] = useState(0),
-    query = useCommunityQuery('get_leaderboard', {
-      p_quiz_id: quizId,
-      p_assignment_id: assignmentId,
-      p_offset: page * 24,
-      p_limit: 24,
-    })
-  return (
-    <section>
-      <h2>Xếp hạng trong bài được giao</h2>
-      <p>
-        Chỉ người nhận còn hiệu lực và opt-in; không trộn lượt tự luyện. Đề
-        thi/after_close chờ giờ đóng chung của version.
-      </p>
-      <QueryState query={query}>
-        {(data) =>
-          data.available ? (
-            <>
-              <ol start={page * 24 + 1}>
-                {data.items.map((r) => (
-                  <li key={r.rank}>
-                    {r.display_name}: {r.score_10}/10 · {r.duration_seconds}{' '}
-                    giây
-                  </li>
-                ))}
-              </ol>
-              {!data.items.length && <p>Chưa có kết quả tham gia xếp hạng.</p>}
-              <Pager page={page} setPage={setPage} count={data.items.length} />
-            </>
-          ) : (
-            <p>
-              {data.reason === 'LEADERBOARD_NOT_RELEASED'
-                ? 'Chưa đến giờ công bố xếp hạng.'
-                : 'Chưa bật xếp hạng cho version này.'}
-            </p>
-          )
-        }
-      </QueryState>
-    </section>
-  )
-}
+import { QuizMetrics, Schedule } from '../catalog/QuizMetrics'
+import { Recipients, RoomToolbar } from './ClassroomUI'
+
 function OwnAttempts({ assignmentId }) {
-  const [page, setPage] = useState(0),
-    query = useClassroomQuery('get_assignment_attempts', {
-      p_assignment_id: assignmentId,
-      p_offset: page * 24,
-      p_limit: 24,
-    })
+  const [page, setPage] = useState(0)
+  const query = useClassroomQuery('get_assignment_attempts', {
+    p_assignment_id: assignmentId,
+    p_offset: page * 24,
+    p_limit: 25,
+  })
   return (
-    <section>
-      <h2>Lượt làm của tôi</h2>
+    <section className="study-panel room-history">
+      <h2>
+        <History />
+        Lượt làm của tôi
+      </h2>
       <QueryState query={query}>
         {(data) => (
           <>
             {!data.items.length && <p>Bạn chưa bắt đầu bài này.</p>}
-            {data.items.map((a) => (
-              <article key={a.attempt_id} className="list-card">
-                <Link
-                  to={`/attempt/${a.attempt_id}${a.status === 'in_progress' ? '' : '/result'}`}
-                >
-                  {a.status === 'in_progress'
-                    ? 'Tiếp tục làm bài'
-                    : 'Xem kết quả'}
-                </Link>
-                <p>
-                  {a.score_10 == null ? 'Chưa chốt điểm' : `${a.score_10}/10`} ·{' '}
-                  {new Date(a.started_at).toLocaleString('vi-VN')}
-                </p>
-              </article>
-            ))}
-            <Pager page={page} setPage={setPage} count={data.items.length} />
+            {data.items.slice(0, 24).map((a) => {
+              const ongoing = a.status === 'in_progress'
+              return (
+                <article key={a.attempt_id}>
+                  <span
+                    className="study-icon"
+                    data-tone={ongoing ? 'orange' : 'green'}
+                  >
+                    {ongoing ? <CirclePlay /> : <ClipboardList />}
+                  </span>
+                  <div>
+                    <strong>
+                      {a.score_10 == null
+                        ? ongoing
+                          ? 'Đang làm'
+                          : 'Chưa chốt điểm'
+                        : `${a.score_10}/10`}
+                    </strong>
+                    <p>
+                      Bắt đầu <Schedule value={a.started_at} />
+                    </p>
+                  </div>
+                  <Link
+                    to={`/attempt/${a.attempt_id}${ongoing ? '' : '/result'}`}
+                  >
+                    {ongoing ? 'Tiếp tục làm bài' : 'Xem kết quả'}
+                    <ArrowRight size={16} />
+                  </Link>
+                </article>
+              )
+            })}
+            <Pager
+              page={page}
+              setPage={setPage}
+              count={data.items.length}
+              limit={25}
+            />
           </>
         )}
       </QueryState>
     </section>
   )
 }
+
 function AddRecipients({ classId, assignmentId }) {
-  const query = useClassroomQuery('get_class_detail', { p_class_id: classId }),
-    [ids, setIds] = useState([]),
-    action = useClassroomAction()
+  const [open, setOpen] = useState(false)
+  const query = useClassroomQuery(
+    'get_class_detail',
+    { p_class_id: classId },
+    open,
+  )
+  const [ids, setIds] = useState([])
+  const action = useClassroomAction()
   return (
-    <details className="list-card">
-      <summary>Thêm người nhận</summary>
+    <details
+      className="room-recipients"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary>
+        <UserPlus size={17} />
+        Thêm người nhận
+        <ChevronDown size={16} />
+      </summary>
       <p>
-        Thêm rõ ràng cho thành viên mới hoặc đã được khôi phục; không đổi
-        version, lịch hay số lượt đã dùng. Chọn lại người đã được giao không tạo
-        bản sao.
+        Chọn thành viên mới hoặc vừa được khôi phục. Giao lại không thay đổi
+        lịch, phiên bản hay số lượt đã dùng.
       </p>
       <QueryState query={query}>
         {(data) => (
           <form
+            className="room-form"
             onSubmit={async (e) => {
               e.preventDefault()
               const r = await action.run('add_assignment_members', {
@@ -108,29 +125,13 @@ function AddRecipients({ classId, assignmentId }) {
               if (r.ok) setIds([])
             }}
           >
-            <fieldset disabled={action.busy}>
-              <legend>Người nhận bổ sung</legend>
-              {data.roster
-                .filter(
-                  (m) => m.status === 'active' && m.account_status === 'active',
-                )
-                .map((m) => (
-                  <label className="checkbox-label" key={m.user_id}>
-                    <input
-                      type="checkbox"
-                      checked={ids.includes(m.user_id)}
-                      onChange={(e) =>
-                        setIds(
-                          e.target.checked
-                            ? [...ids, m.user_id]
-                            : ids.filter((id) => id !== m.user_id),
-                        )
-                      }
-                    />
-                    {m.display_name}
-                  </label>
-                ))}
-            </fieldset>
+            <Recipients
+              legend="Người nhận bổ sung"
+              roster={data.roster}
+              selected={ids}
+              onChange={setIds}
+              disabled={action.busy}
+            />
             <button className="button" disabled={action.busy || !ids.length}>
               Thêm người đã chọn
             </button>
@@ -141,15 +142,131 @@ function AddRecipients({ classId, assignmentId }) {
     </details>
   )
 }
-export default function AssignmentPage() {
-  const { id, assignmentId } = useParams(),
-    { profile } = useAuth(),
-    navigate = useNavigate(),
-    [confirm, setConfirm] = useState(false)
+
+function AssignmentSchedule({ data }) {
+  return (
+    <section className="study-panel room-schedule">
+      <h2>
+        <CalendarClock />
+        Lịch làm bài
+      </h2>
+      <dl>
+        <div>
+          <dt>Mở bài trong lớp</dt>
+          <dd>
+            <Schedule
+              value={data.assignment_opens_at}
+              fallback="Ngay khi giao"
+            />
+          </dd>
+        </div>
+        <div>
+          <dt>Hạn nộp trong lớp</dt>
+          <dd>
+            <Schedule value={data.assignment_closes_at} />
+          </dd>
+        </div>
+        {data.opens_at && (
+          <div>
+            <dt>Giờ mở đề chung</dt>
+            <dd>
+              <Schedule value={data.opens_at} />
+            </dd>
+          </div>
+        )}
+        <div>
+          <dt>Giờ đóng đề chung</dt>
+          <dd>
+            <Schedule value={data.closes_at} fallback="Không đặt" />
+          </dd>
+        </div>
+      </dl>
+      <p className="room-tip">
+        <Info size={17} />
+        Lượt làm kết thúc khi hết thời lượng, đến hạn nộp trong lớp hoặc đến giờ
+        đóng đề chung, tùy mốc nào đến trước.
+      </p>
+      <div className="room-review">
+        <Lightbulb size={19} />
+        <div>
+          <strong>Đáp án và lời giải</strong>
+          <p>
+            {data.review_policy === 'immediate'
+              ? 'Bạn có thể xem sau khi nộp bài.'
+              : data.review_policy === 'after_close'
+                ? 'Công bố sau giờ đóng đề chung, kể cả khi lớp hết hạn nộp sớm hơn.'
+                : 'Chỉ hiển thị điểm tổng.'}
+          </p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const blocked = {
+  ATTEMPT_LIMIT_REACHED: 'Đã hết lượt làm.',
+  QUIZ_NOT_OPEN: 'Chưa đến giờ mở bài.',
+  ASSIGNMENT_CLOSED: 'Bài tập đã đóng.',
+  QUIZ_NOT_PUBLISHED: 'Đề thi chưa được xuất bản.',
+  INVALID_SUBJECT: 'Môn học hiện không khả dụng.',
+}
+function LearnerActions({ data, busy, start }) {
+  const resume = Boolean(data.resumable_attempt_id)
+  const status = data.attempt_available
+    ? resume
+      ? 'Đang làm bài'
+      : 'Sẵn sàng làm bài'
+    : 'Chưa thể làm bài'
+  return (
+    <section className="study-panel room-access">
+      <h2>
+        {data.attempt_available ? <CirclePlay /> : <LockKeyhole />}
+        {status}
+      </h2>
+      <dl>
+        <div>
+          <dt>Số lượt còn lại</dt>
+          <dd>{data.remaining_attempts ?? 'Không giới hạn'}</dd>
+        </div>
+        <div>
+          <dt>Hạn nộp</dt>
+          <dd>
+            <Schedule value={data.assignment_closes_at} />
+          </dd>
+        </div>
+      </dl>
+      <button
+        className="button"
+        disabled={busy || !data.attempt_available}
+        onClick={start}
+      >
+        {busy
+          ? 'Đang mở bài…'
+          : resume
+            ? 'Tiếp tục bài được giao'
+            : 'Bắt đầu bài được giao'}{' '}
+        <ArrowRight size={18} />
+      </button>
+      <p>
+        {data.attempt_available
+          ? resume
+            ? 'Tiếp tục lượt hiện tại mà không mất thêm lượt.'
+            : 'Lượt làm trong lớp được tính riêng với lượt tự luyện.'
+          : blocked[data.start_error] || 'Hiện không thể mở lượt mới.'}
+      </p>
+    </section>
+  )
+}
+
+function Assignment({ id, assignmentId }) {
+  const { profile } = useAuth()
+  const navigate = useNavigate()
+  const client = useQueryClient()
+  const [confirm, setConfirm] = useState(false)
   const query = useClassroomQuery('get_assignment_detail', {
-      p_assignment_id: assignmentId,
-    }),
-    action = useClassroomAction()
+    p_assignment_id: assignmentId,
+  })
+  const action = useClassroomAction()
   async function start(data) {
     if (data.resumable_attempt_id) {
       navigate(`/attempt/${data.resumable_attempt_id}`)
@@ -168,130 +285,134 @@ export default function AssignmentPage() {
     }
   }
   return (
-    <section>
-      <Link to={`/classes/${id}`}>← Lớp học</Link>
+    <section className="room-page assignment-page">
+      <RoomToolbar
+        to={`/classes/${id}`}
+        label="Về lớp học"
+        busy={query.isFetching || action.busy}
+        refresh={() => {
+          query.refetch()
+          client.invalidateQueries({
+            queryKey: [
+              'classroom',
+              profile.id,
+              'get_assignment_attempts',
+              { p_assignment_id: assignmentId },
+            ],
+          })
+        }}
+      />
       <QueryState query={query}>
-        {(data) =>
-          data.class_id !== id ? (
-            <p role="alert">Bài không thuộc lớp này.</p>
-          ) : (
+        {(data) => {
+          if (data.class_id !== id)
+            return <p role="alert">Bài không thuộc lớp này.</p>
+          const archived = data.class_status === 'archived'
+          const cancelled = data.assignment_status === 'cancelled'
+          return (
             <>
-              <h1>{data.assignment_title}</h1>
-              <p>
-                {data.title} · Version {data.version_no} · {data.class_name}
-              </p>
-              <p>{data.description}</p>
-              <dl className="quiz-facts">
+              <header className="quiz-cover">
                 <div>
-                  <dt>Số câu</dt>
-                  <dd>{data.question_count}</dd>
-                </div>
-                <div>
-                  <dt>Thời lượng</dt>
-                  <dd>
-                    {data.duration_seconds
-                      ? `${data.duration_seconds} giây`
-                      : 'Không giới hạn riêng'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Đóng bài lớp</dt>
-                  <dd>
-                    {new Date(data.assignment_closes_at).toLocaleString(
-                      'vi-VN',
+                  <div className="quiz-subject">
+                    <span>
+                      <School size={17} />
+                      {data.class_name}
+                    </span>
+                  </div>
+                  <h1>{data.assignment_title}</h1>
+                  <div className="quiz-byline">
+                    <span>
+                      <BookOpen size={16} />
+                      {data.title}
+                    </span>
+                    <span>
+                      <FileStack size={16} />
+                      Phiên bản {data.version_no}
+                    </span>
+                    {data.mode && (
+                      <span>
+                        {data.mode === 'exam'
+                          ? 'Thi có thời gian'
+                          : 'Luyện tập'}
+                      </span>
                     )}
-                  </dd>
+                  </div>
                 </div>
-                <div>
-                  <dt>Đóng version</dt>
-                  <dd>
-                    {data.closes_at
-                      ? new Date(data.closes_at).toLocaleString('vi-VN')
-                      : 'Không đặt'}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Lời giải</dt>
-                  <dd>
-                    {
-                      {
-                        immediate: 'Sau nộp',
-                        after_close: 'Sau giờ đóng chung của version',
-                        score_only: 'Chỉ điểm tổng',
-                      }[data.review_policy]
-                    }
-                  </dd>
-                </div>
-              </dl>
-              <p>
-                Deadline lấy mốc sớm nhất giữa thời lượng, giờ đóng version và
-                giờ đóng bài lớp. Bài lớp đóng sớm không mở lời giải sớm.
-              </p>
-              {data.is_teacher ? (
-                <>
-                  <Link
-                    className="button"
-                    to={`/classes/${id}/assignments/${assignmentId}/results`}
-                  >
-                    Bảng điểm và xuất Excel
-                  </Link>
-                  {data.assignment_status === 'active' && (
-                    <>
-                      {data.class_status !== 'archived' && (
-                        <AddRecipients
-                          classId={id}
-                          assignmentId={assignmentId}
-                        />
-                      )}
-                      <button
-                        className="button button-secondary"
-                        disabled={action.busy}
-                        onClick={() => setConfirm(true)}
-                      >
-                        Hủy bài được giao
-                      </button>
-                    </>
-                  )}
-                </>
-              ) : (
-                <>
-                  <p>
-                    Số lượt còn lại:{' '}
-                    {data.remaining_attempts ?? 'Không giới hạn'}
-                  </p>
-                  <button
-                    className="button"
-                    disabled={action.busy || !data.attempt_available}
-                    onClick={() => start(data)}
-                  >
-                    {data.resumable_attempt_id
-                      ? 'Tiếp tục bài được giao'
-                      : 'Bắt đầu bài được giao'}
-                  </button>
-                  {data.start_error && (
-                    <p>
-                      {data.start_error === 'ATTEMPT_LIMIT_REACHED'
-                        ? 'Đã hết lượt làm.'
-                        : data.start_error === 'QUIZ_NOT_OPEN'
-                          ? 'Chưa đến giờ mở bài.'
-                          : 'Không thể mở lượt mới; bài đã đóng hoặc quyền đã đổi.'}
-                    </p>
-                  )}
-                  <OwnAttempts assignmentId={assignmentId} />
-                </>
+              </header>
+              {(archived || cancelled) && (
+                <p className="room-note">
+                  {cancelled ? 'Bài đã hủy.' : 'Lớp đã lưu trữ.'} Không mở lượt
+                  mới. Lượt đã bắt đầu hợp lệ vẫn được hoàn thành đến hạn cũ.
+                </p>
               )}
-              <p role="status">{action.message}</p>
-              <AssignmentBoard quizId={data.id} assignmentId={assignmentId} />
+              <QuizMetrics quiz={data} />
+              <div className="room-columns">
+                <AssignmentSchedule data={data} />
+                <div className="room-sidebar">
+                  {data.is_teacher ? (
+                    <section className="study-panel room-access">
+                      <h2>
+                        <CalendarCheck />
+                        Quản lý bài tập
+                      </h2>
+                      <p>
+                        Theo dõi lượt làm và kết quả của từng người trong lớp.
+                      </p>
+                      <Link
+                        className="button"
+                        to={`/classes/${id}/assignments/${assignmentId}/results`}
+                      >
+                        <ChartColumn size={18} />
+                        Bảng điểm và xuất Excel
+                      </Link>
+                      {data.assignment_status === 'active' && (
+                        <>
+                          {!archived && (
+                            <AddRecipients
+                              classId={id}
+                              assignmentId={assignmentId}
+                            />
+                          )}
+                          <button
+                            className="room-danger"
+                            disabled={action.busy}
+                            onClick={() => setConfirm(true)}
+                          >
+                            <XCircle size={16} />
+                            Hủy bài được giao
+                          </button>
+                        </>
+                      )}
+                    </section>
+                  ) : (
+                    <LearnerActions
+                      data={data}
+                      busy={action.busy}
+                      start={() => start(data)}
+                    />
+                  )}
+                  {!confirm && <p role="status">{action.message}</p>}
+                </div>
+              </div>
+              {data.description && (
+                <section className="study-panel room-description">
+                  <h2>
+                    <BookOpen />
+                    Mô tả đề thi
+                  </h2>
+                  <p className="plain-text">{data.description}</p>
+                </section>
+              )}
+              {!data.is_teacher && <OwnAttempts assignmentId={assignmentId} />}
+              <RankingBoard quizId={data.id} assignmentId={assignmentId} />
             </>
           )
-        }
+        }}
       </QueryState>
       <ConfirmDialog
         open={confirm}
+        busy={action.busy}
         title="Hủy bài được giao?"
-        onCancel={() => {
-          if (!action.busy) setConfirm(false)
-        }}
+        onCancel={() => setConfirm(false)}
         onConfirm={async () => {
           const r = await action.run('cancel_assignment', {
             p_assignment_id: assignmentId,
@@ -300,10 +421,15 @@ export default function AssignmentPage() {
         }}
       >
         <p>
-          Ngừng lượt mới. Người đã bắt đầu hợp lệ vẫn có thể hoàn thành tới
-          deadline đã pin; kết quả cũ được giữ.
+          Ngừng mở lượt mới và giữ kết quả cũ. Người đã bắt đầu vẫn có thể hoàn
+          thành đến hạn ban đầu.
         </p>
+        <p role="status">{action.message}</p>
       </ConfirmDialog>
     </section>
   )
+}
+export default function AssignmentPage() {
+  const { id, assignmentId } = useParams()
+  return <Assignment key={assignmentId} id={id} assignmentId={assignmentId} />
 }

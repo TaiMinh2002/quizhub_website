@@ -6,7 +6,7 @@
 
 ## Điều chỉnh yêu cầu — 13/12/2026
 
-Theo yêu cầu chủ dự án, phương thức đăng nhập hiện tại là **Supabase Auth email/password**, thay thế mặc định Google OAuth-only trong các phần bên dưới. Frontend dùng `signInWithPassword`, không yêu cầu Google client/consent. Người dùng tự đăng ký tại `/register` và đăng nhập tại `/login`. Đăng ký dùng `signUp`, metadata chỉ có tên hiển thị, hỗ trợ xác nhận email qua callback PKCE theo chính sách Auth. Quên/đổi mật khẩu chưa triển khai. RLS/RPC, profile trigger và role/status giữ nguyên; không lưu mật khẩu trong bảng ứng dụng. Cấu hình dự án hiện dùng Supabase hosted, đã bỏ Docker/local runtime và Supabase CLI dependency; migration SQL vẫn cần áp trên project mới trước khi sử dụng. Không chạy remote migration nếu chưa có project đích được chủ dự án cho phép.
+Theo yêu cầu chủ dự án, phương thức đăng nhập hiện tại là **Supabase Auth email/password**, thay thế mặc định Google OAuth-only trong các phần bên dưới. Frontend dùng `signInWithPassword`, không yêu cầu Google client/consent. Người dùng tự đăng ký tại `/register` và đăng nhập tại `/login`. Đăng ký dùng `signUp`, metadata chỉ có tên hiển thị, hỗ trợ xác nhận email qua callback PKCE theo chính sách Auth. Trang `/forgot-password` gửi liên kết đặt lại mật khẩu qua Supabase Auth. Callback PKCE xác nhận luồng khôi phục trước khi mở form đặt mật khẩu mới. Người đã đăng nhập có thể đổi mật khẩu từ hồ sơ bằng mật khẩu hiện tại. RLS/RPC, profile trigger và role/status giữ nguyên; không lưu mật khẩu trong bảng ứng dụng. Cấu hình dự án hiện dùng Supabase hosted, đã bỏ Docker/local runtime và Supabase CLI dependency; migration SQL vẫn cần áp trên project mới trước khi sử dụng. Không chạy remote migration nếu chưa có project đích được chủ dự án cho phép.
 
 ## 0. Chỉ thị dành cho Codex
 
@@ -154,15 +154,16 @@ Desktop: top navbar public, sidebar cho dashboard/creator/admin. Mobile: menu th
 | Route | Nội dung và quyền |
 |---|---|
 | `/` | Landing, search, lĩnh vực, đề nổi bật lấy từ DB, CTA tạo đề / nhập mã |
-| `/explore` | Danh sách đề công khai, lọc môn/chủ đề/độ khó, phân trang, tìm kiếm |
+| `/explore` | Danh sách đề công khai, lọc môn/chủ đề/độ khó, phân trang, tìm theo tên hoặc mô tả có dấu hoặc không dấu |
 | `/categories/:slug` | Danh mục và các môn thuộc lĩnh vực |
 | `/subjects/:slug` | Chủ đề, đề thi của môn (slug môn unique toàn hệ thống) |
 | `/quiz/:id` | Metadata đề public hoặc người đã được cấp quyền; không có answer key |
 | `/join` | Nhập mã đề hoặc mã lớp, lựa chọn loại mã; yêu cầu đăng nhập khi redeem |
 | `/join/quiz/:code` | Link chia sẻ mã, redeem khi đã đăng nhập; không tự bắt đầu lượt thi |
 | `/demo` | Quiz tĩnh đa môn, không lưu điểm DB |
-| `/login` | Google OAuth, thông báo lỗi/điều khoản |
-| `/auth/callback` | Hoàn tất auth và điều hướng nội bộ an toàn |
+| `/login` | Đăng nhập bằng email và mật khẩu |
+| `/forgot-password` | Yêu cầu liên kết đặt lại mật khẩu qua email |
+| `/auth/callback` | Hoàn tất xác thực PKCE, mở form đặt lại mật khẩu khi có phiên khôi phục hợp lệ |
 | `/dashboard` | Tiến độ, lịch sử gần nhất, đề gợi ý, bài được giao |
 | `/attempt/:id` | Làm bài đang diễn ra, chỉ chủ lượt thi |
 | `/attempt/:id/result` | Kết quả theo chính sách release |
@@ -203,6 +204,8 @@ Route guards chỉ phục vụ UX; không thay thế RLS/RPC. Trang riêng tư c
 **Result:** điểm /10, thời gian; số đúng/sai/bỏ trống, breakdown theo chủ đề và review câu/đáp án/lời giải chỉ khi policy server cho phép. CTA luyện tập lại nếu đủ quyền, hoặc quay về lớp. Không render dữ liệu bị ẩn chỉ bằng CSS.
 
 **Creator wizard:** 4 bước: thông tin đề → chọn/tạo câu hỏi → cấu hình thời gian/quyền/công bố → xem trước và xuất bản. Cho lưu draft và kéo thả (có nút lên/xuống keyboard fallback). Hiển thị lỗi từng câu; preview của tác giả không tạo attempt.
+
+Trang Tạo đề mới cho phép nhập trực tiếp câu hỏi và đáp án, xem trước và xuất bản trên cùng trang. Tác giả cũng có thể lưu bản nháp và mở trình chỉnh sửa để lấy câu từ ngân hàng, sắp xếp hoặc cấu hình nâng cao.
 
 **Teacher dashboard:** danh sách lớp, bài được giao, số đã nộp/tổng người được giao, điểm trung bình và phân bố điểm, lọc trạng thái, xuất Excel. Phân biệt chưa làm với điểm 0. Không trộn lượt luyện tự do vào bảng điểm assignment.
 
@@ -326,7 +329,7 @@ Mọi thay đổi quiz published đều chỉnh draft, rồi publish version m�
 | `attempt_flags` | attempt_id, attempt_item_id, is_flagged | tùy chọn nếu cần đồng bộ flag; có thể gộp vào RPC batch; không ảnh hưởng điểm |
 | `attempt_events` | id, attempt_id, event_type, received_at, count, metadata nhỏ | tùy chọn Phase 3; chỉ ghi sự kiện chuyển tab/thoát full-screen có giới hạn, không ghi nội dung clipboard/webcam |
 
-`scope_key` chỉ DB sinh: `quiz:<quiz_uuid>` cho làm tự do (tính cả phiên bản cũ), `assignment:<assignment_uuid>` cho bài được giao. Một người không có hai attempt in_progress trong cùng scope. Count gồm tất cả attempt đã bắt đầu, kể cả hết hạn, không reset khi refresh hay publish version mới. Assignment membership xác định theo assignment_members còn hiệu lực và class_members active. Khi thành viên bị loại khỏi lớp, không bắt đầu/lưu/nộp mới; finalize lượt đã mở từ dữ liệu đã lưu và giữ kết quả lịch sử của chính họ theo review policy. Teacher chỉ xem dữ liệu của lớp mình và tác giả chỉ xem dữ liệu tổng hợp đề ngoài lớp (không list email hoặc tên người thi tự do).
+`scope_key` chỉ DB sinh: `quiz:<quiz_uuid>` cho làm tự do (tính cả phiên bản cũ), `assignment:<assignment_uuid>` cho bài được giao. Một người không có hai attempt in_progress trong cùng scope. Count gồm tất cả attempt đã bắt đầu, kể cả hết hạn, không reset khi refresh hay publish version mới. Assignment membership xác định theo assignment_members còn hiệu lực và class_members active. Khi thành viên bị loại khỏi lớp, không bắt đầu/lưu/nộp mới; finalize lượt đã mở từ dữ liệu đã lưu và giữ kết quả lịch sử của chính họ theo review policy. Giáo viên xem dữ liệu của lớp mình. Tác giả xem bài đã nộp qua mã của đề mình sở hữu, gồm tên hiển thị, câu trả lời và điểm. Lượt tự luyện trên phiên bản công khai chỉ xuất hiện trong thống kê tổng hợp.
 
 ### 7.5. Private schema — cộng đồng và quản trị
 

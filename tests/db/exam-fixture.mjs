@@ -30,7 +30,7 @@ export async function examFixture() {
     for (const id of [author, learner, other])
       await db.query('insert into auth.users(id) values($1)', [id])
     const subject = (
-      await db.query("select id from public.subjects where slug='javascript'")
+      await db.query("select id from public.subjects where slug='toan-hoc'")
     ).rows[0].id
     async function identity(id, role = 'authenticated') {
       if (!['authenticated', 'anon', 'postgres'].includes(role))
@@ -49,7 +49,7 @@ export async function examFixture() {
         )
       ).rows[0].data
     }
-    async function quiz(extra = {}) {
+    async function quiz(extra = {}, topicId = null) {
       await identity(author)
       const bank = await rpc('create_question_bank', [
         subject,
@@ -89,7 +89,7 @@ export async function examFixture() {
           answer_key: key,
           explanation: [{ kind: 'text', text: 'Private explanation' }],
           difficulty: 'easy',
-          topic_id: null,
+          topic_id: topicId,
           group_id:
             type === 'true_false' || type === 'fill_blank' ? group.id : null,
           tags: [],

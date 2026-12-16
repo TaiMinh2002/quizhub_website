@@ -8,7 +8,11 @@ import { EmptyState, Skeleton } from '../components/feedback/States'
 import { RequireAuth } from '../features/auth/RequireAuth'
 import HomePage from '../features/catalog/HomePage'
 const ExplorePage = lazy(() => import('../features/catalog/ExplorePage'))
+const DemoPage = lazy(() => import('../features/catalog/DemoPage'))
 const LoginPage = lazy(() => import('../features/auth/LoginPage'))
+const ForgotPasswordPage = lazy(
+  () => import('../features/auth/ForgotPasswordPage'),
+)
 const RegisterPage = lazy(() => import('../features/auth/RegisterPage'))
 const CallbackPage = lazy(() => import('../features/auth/CallbackPage'))
 const ProfilePage = lazy(() => import('../features/profile/ProfilePage'))
@@ -23,14 +27,19 @@ const CreatorPage = lazy(() => import('../features/creator/CreatorPage'))
 const BanksPage = lazy(() => import('../features/creator/BanksPage'))
 const BankPage = lazy(() => import('../features/creator/BankPage'))
 const QuizzesPage = lazy(() => import('../features/creator/QuizzesPage'))
+const NewQuizPage = lazy(() => import('../features/creator/NewQuizPage'))
 const QuizEditorPage = lazy(() => import('../features/creator/QuizEditorPage'))
 const QuizDetailPage = lazy(() => import('../features/catalog/QuizDetailPage'))
 const JoinPage = lazy(() => import('../features/catalog/JoinPage'))
 const AttemptPage = lazy(() => import('../features/exam/AttemptPage'))
+const SpeakingPage = lazy(() => import('../features/exam/SpeakingPage'))
 const ResultPage = lazy(() => import('../features/exam/ResultPage'))
 const HistoryPage = lazy(() => import('../features/exam/HistoryPage'))
 const ImportPage = lazy(() => import('../features/tools/ImportPage'))
 const DrillPage = lazy(() => import('../features/tools/DrillPage'))
+const CodeSubmissionsPage = lazy(
+  () => import('../features/creator/CodeSubmissionsPage'),
+)
 const CreatorAnalyticsPage = lazy(
   () => import('../features/analytics/CreatorAnalyticsPage'),
 )
@@ -40,10 +49,16 @@ const PersonalListsPage = lazy(
 const LeaderboardPage = lazy(
   () => import('../features/community/LeaderboardPage'),
 )
+const NotificationsPage = lazy(
+  () => import('../features/notifications/NotificationsPage'),
+)
 const ClassesPage = lazy(() => import('../features/classroom/ClassesPage'))
 const ClassPage = lazy(() => import('../features/classroom/ClassPage'))
 const AssignmentPage = lazy(
   () => import('../features/classroom/AssignmentPage'),
+)
+const AssignmentSubmissionPage = lazy(
+  () => import('../features/classroom/AssignmentSubmissionPage'),
 )
 const AssignmentResultsPage = lazy(
   () => import('../features/classroom/AssignmentResultsPage'),
@@ -67,6 +82,7 @@ export default function App() {
               <Route element={<PublicLayout />}>
                 <Route index element={<HomePage />} />
                 <Route path="explore" element={<ExplorePage />} />
+                <Route path="demo" element={<DemoPage />} />
                 <Route path="categories/:slug" element={<ExplorePage />} />
                 <Route path="subjects/:slug" element={<ExplorePage />} />
                 <Route
@@ -77,9 +93,14 @@ export default function App() {
                 <Route path="join" element={<JoinPage />} />
                 <Route path="join/quiz/:code" element={<JoinPage />} />
                 <Route path="login" element={<LoginPage />} />
+                <Route
+                  path="forgot-password"
+                  element={<ForgotPasswordPage />}
+                />
                 <Route path="register" element={<RegisterPage />} />
                 <Route path="auth/callback" element={<CallbackPage />} />
                 <Route element={<RequireAuth />}>
+                  <Route path="quiz/:id/speaking" element={<SpeakingPage />} />
                   <Route path="attempt/:id" element={<AttemptPage />} />
                   <Route path="attempt/:id/result" element={<ResultPage />} />
                   <Route element={<WorkspaceLayout />}>
@@ -89,7 +110,7 @@ export default function App() {
                     <Route path="creator/quizzes" element={<QuizzesPage />} />
                     <Route
                       path="creator/quizzes/new"
-                      element={<QuizzesPage />}
+                      element={<NewQuizPage />}
                     />
                     <Route
                       path="creator/quizzes/:id/edit"
@@ -103,11 +124,23 @@ export default function App() {
                       path="creator/quizzes/:id/results"
                       element={<CreatorAnalyticsPage />}
                     />
+                    <Route
+                      path="creator/quizzes/:id/submissions"
+                      element={<CodeSubmissionsPage />}
+                    />
+                    <Route
+                      path="creator/quizzes/:id/submissions/:attemptId"
+                      element={<CodeSubmissionsPage />}
+                    />
                     <Route path="review" element={<DrillPage />} />
                     <Route path="favorites" element={<PersonalListsPage />} />
                     <Route
                       path="reports"
-                      element={<PersonalListsPage reports />}
+                      element={<PersonalListsPage key="reports" reports />}
+                    />
+                    <Route
+                      path="notifications"
+                      element={<NotificationsPage />}
                     />
                     <Route path="classes" element={<ClassesPage />} />
                     <Route path="classes/:id" element={<ClassPage />} />
@@ -118,6 +151,10 @@ export default function App() {
                     <Route
                       path="classes/:id/assignments/:assignmentId/results"
                       element={<AssignmentResultsPage />}
+                    />
+                    <Route
+                      path="classes/:id/assignments/:assignmentId/results/submission/:attemptId"
+                      element={<AssignmentSubmissionPage />}
                     />
                     <Route path="history" element={<HistoryPage />} />
                     <Route path="dashboard" element={<DashboardPage />} />

@@ -11,6 +11,7 @@ export function AnswerInput({ item, value, onChange, disabled = false }) {
             <input
               type={item.type === 'single_choice' ? 'radio' : 'checkbox'}
               name={`answer-${item.id}`}
+              aria-label={`${String.fromCharCode(65 + index)}. ${option.text}`}
               checked={response?.option_ids?.includes(option.id) || false}
               onChange={(event) => {
                 const ids =
@@ -25,7 +26,11 @@ export function AnswerInput({ item, value, onChange, disabled = false }) {
               }}
             />
             <span>
-              {String.fromCharCode(65 + index)}. {option.text}
+              <b className="option-letter">
+                {String.fromCharCode(65 + index)}
+                <span>.</span>
+              </b>{' '}
+              {option.text}
             </span>
           </label>
         ))}
@@ -49,10 +54,11 @@ export function AnswerInput({ item, value, onChange, disabled = false }) {
       </fieldset>
     )
   return (
-    <label>
+    <label className="fill-answer">
       Câu trả lời
       <input
         disabled={disabled}
+        placeholder="Nhập câu trả lời của bạn"
         maxLength={200}
         autoComplete="off"
         value={response?.text ?? ''}

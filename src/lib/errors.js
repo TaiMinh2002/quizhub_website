@@ -55,6 +55,7 @@ const messages = {
     'Tài khoản đã bị tạm khóa. Bạn vẫn có thể xem nội dung công khai.',
   PROFILE_MISSING:
     'Chưa tìm thấy hồ sơ. Vui lòng liên hệ quản trị viên để kiểm tra thiết lập.',
+  SPEAKING_PRACTICE_ONLY: 'Hãy mở màn hình luyện nói từ trang của đề.',
   VALIDATION_ERROR: 'Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.',
   SELF_ACCESS_CHANGE: 'Bạn không thể tự hạ quyền hoặc khóa tài khoản của mình.',
   LAST_ADMIN: 'Hệ thống phải có ít nhất một quản trị viên đang hoạt động.',
@@ -72,6 +73,13 @@ export function errorMessage(error) {
       'Chưa thể gửi email xác nhận đến địa chỉ này. Vui lòng liên hệ hỗ trợ.',
     weak_password:
       'Mật khẩu chưa đáp ứng yêu cầu bảo mật. Hãy dùng mật khẩu dài và khó đoán hơn.',
+    same_password: 'Hãy chọn mật khẩu mới khác mật khẩu hiện tại.',
+    reauthentication_needed:
+      'Hãy yêu cầu mã xác minh qua email để đổi mật khẩu.',
+    reauth_nonce_missing: 'Hãy yêu cầu mã xác minh qua email để đổi mật khẩu.',
+    reauthentication_not_valid: 'Mã xác minh không đúng hoặc đã hết hạn.',
+    otp_expired: 'Mã xác minh đã hết hạn. Hãy yêu cầu mã mới.',
+    session_not_found: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
     user_already_exists:
       'Không thể đăng ký với thông tin này. Hãy thử đăng nhập hoặc liên hệ hỗ trợ.',
     over_email_send_rate_limit:

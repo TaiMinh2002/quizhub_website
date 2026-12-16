@@ -52,10 +52,8 @@ export default function CreatorAnalyticsPage() {
     <section>
       <Link to="/creator/quizzes">← Đề của tôi</Link>
       <h1>Thống kê tác giả</h1>
-      <p>
-        Tổng hợp lượt tự luyện của đề bạn sở hữu. Không cung cấp danh tính, bài
-        làm hay điểm từng người; bảng điểm lớp triển khai ở Phase 5.
-      </p>
+      <p>Tổng hợp lượt tự luyện của đề bạn sở hữu.</p>
+      <Link to={`/creator/quizzes/${id}/submissions`}>Bài nộp qua mã đề</Link>
       <div className="field-grid">
         <label>
           Khoảng thống kê

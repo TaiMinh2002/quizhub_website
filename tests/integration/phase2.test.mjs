@@ -51,7 +51,7 @@ test('Supabase Phase 2: real JWT owner isolation, immutable snapshots and code r
     const subject = await anon
       .from('subjects')
       .select('id')
-      .eq('slug', 'javascript')
+      .eq('slug', 'toan-hoc')
       .single()
     assert.ifError(subject.error)
     const bank = await ok(a, 'create_question_bank', {

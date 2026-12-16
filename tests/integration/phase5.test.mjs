@@ -56,7 +56,7 @@ test('Supabase Phase 5: classroom JWT isolation, pinned scopes and membership-re
     const subject = await anon
       .from('subjects')
       .select('id')
-      .eq('slug', 'javascript')
+      .eq('slug', 'toan-hoc')
       .single()
     assert.ifError(subject.error)
     const bank = await ok(author, 'create_question_bank', {

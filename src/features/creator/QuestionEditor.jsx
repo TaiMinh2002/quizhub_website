@@ -19,6 +19,8 @@ export function QuestionEditor({
   onSave,
   busy,
   onCancel,
+  submitLabel = 'Lưu câu hỏi',
+  expandedOptions = Boolean(question?.id),
 }) {
   const defaults = question
     ? Object.fromEntries(
@@ -229,77 +231,80 @@ export function QuestionEditor({
           </label>
         </fieldset>
       )}
-      <div className="field-grid">
+      <details open={expandedOptions}>
+        <summary>Điểm, phân loại và lời giải (tùy chọn)</summary>
+        <div className="field-grid">
+          <label>
+            Độ khó
+            <select {...register('difficulty')}>
+              {Object.entries(difficulties).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Điểm
+            <input
+              type="number"
+              min={1}
+              max={100}
+              {...register('points', { valueAsNumber: true })}
+            />
+          </label>
+          <label>
+            Chủ đề
+            <select
+              value={value.topic_id || ''}
+              onChange={(event) => set('topic_id', event.target.value || null)}
+            >
+              <option value="">Không có</option>
+              {topics.map((topic) => (
+                <option key={topic.id} value={topic.id}>
+                  {topic.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Nhóm đọc hiểu
+            <select
+              value={value.group_id || ''}
+              onChange={(event) => set('group_id', event.target.value || null)}
+            >
+              <option value="">Câu độc lập</option>
+              {groups.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <label>
-          Độ khó
-          <select {...register('difficulty')}>
-            {Object.entries(difficulties).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Điểm
+          Tags (phân cách bằng dấu phẩy)
           <input
-            type="number"
-            min={1}
-            max={100}
-            {...register('points', { valueAsNumber: true })}
+            value={tagInput}
+            onChange={(event) => {
+              setTagInput(event.target.value)
+              set(
+                'tags',
+                event.target.value
+                  .split(',')
+                  .map((tag) => tag.trim())
+                  .filter(Boolean),
+              )
+            }}
           />
         </label>
-        <label>
-          Chủ đề
-          <select
-            value={value.topic_id || ''}
-            onChange={(event) => set('topic_id', event.target.value || null)}
-          >
-            <option value="">Không có</option>
-            {topics.map((topic) => (
-              <option key={topic.id} value={topic.id}>
-                {topic.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Nhóm đọc hiểu
-          <select
-            value={value.group_id || ''}
-            onChange={(event) => set('group_id', event.target.value || null)}
-          >
-            <option value="">Câu độc lập</option>
-            {groups.map((group) => (
-              <option key={group.id} value={group.id}>
-                {group.title}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <label>
-        Tags (phân cách bằng dấu phẩy)
-        <input
-          value={tagInput}
-          onChange={(event) => {
-            setTagInput(event.target.value)
-            set(
-              'tags',
-              event.target.value
-                .split(',')
-                .map((tag) => tag.trim())
-                .filter(Boolean),
-            )
-          }}
+        <BlocksEditor
+          label="Lời giải (chỉ tác giả và review được phép)"
+          allowEmpty
+          value={value.explanation}
+          onChange={(blocks) => set('explanation', blocks)}
         />
-      </label>
-      <BlocksEditor
-        label="Lời giải (chỉ tác giả và review được phép)"
-        allowEmpty
-        value={value.explanation}
-        onChange={(blocks) => set('explanation', blocks)}
-      />
+      </details>
       {issues.length > 0 && (
         <ul role="alert">
           {issues.map((issue, index) => (
@@ -317,7 +322,7 @@ export function QuestionEditor({
         />
       </details>
       <div className="hero-actions">
-        <Button disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu câu hỏi'}</Button>
+        <Button disabled={busy}>{busy ? 'Đang lưu…' : submitLabel}</Button>
         <Button type="button" variant="secondary" onClick={onCancel}>
           Đóng trình sửa
         </Button>

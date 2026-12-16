@@ -5,6 +5,16 @@ import { AuthContext } from './authContext'
 import { clearExamUser } from '../../lib/examPending'
 import { safeReturnTo } from './redirect'
 
+function clearSessionCache(client) {
+  // Removing a mounted catalog query during session restore strands its loading UI.
+  client.removeQueries({
+    predicate: (query) =>
+      !query.isActive() ||
+      !['taxonomy', 'public-quizzes'].includes(query.queryKey[0]),
+  })
+  client.getMutationCache().clear()
+}
+
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient()
   const [state, setState] = useState({
@@ -32,7 +42,7 @@ export function AuthProvider({ children }) {
       if (!error && data) {
         const next = `${session.user.id}:${data.role}:${data.status}`
         if (access.current && access.current !== next) {
-          queryClient.clear()
+          clearSessionCache(queryClient)
           if (data.status !== 'active')
             void clearExamUser(session.user.id).catch(() => {})
         }
@@ -60,7 +70,8 @@ export function AuthProvider({ children }) {
         void clearExamUser(previousUser).catch(() => {})
       currentSession.current = session
       // Clear private data immediately on identity changes, not token refreshes.
-      if (identityChanged || _event === 'SIGNED_OUT') queryClient.clear()
+      if (identityChanged || _event === 'SIGNED_OUT')
+        clearSessionCache(queryClient)
       setState((previous) => ({
         session,
         profile: identityChanged || !session ? null : previous.profile,
@@ -112,7 +123,7 @@ export function AuthProvider({ children }) {
     const previousUser = currentSession.current?.user.id
     if (previousUser) void clearExamUser(previousUser).catch(() => {})
     currentSession.current = null
-    queryClient.clear()
+    clearSessionCache(queryClient)
     setState({ session: null, profile: null, loading: false, error: null })
   }
   async function signUp(displayName, email, password, returnTo) {
