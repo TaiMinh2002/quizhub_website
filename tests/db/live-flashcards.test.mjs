@@ -362,7 +362,7 @@ test('a relay receipt preserves the deadline and binds the answer to the authent
     ])
     const { cutoff } = (
       await db.query(
-        "update private.live_rooms set deadline=clock_timestamp()-interval '180 milliseconds' where id=$1 returning floor(extract(epoch from deadline)*1000)::bigint as cutoff",
+        "update private.live_rooms set deadline=clock_timestamp()-interval '4 seconds', round_opened_at=clock_timestamp()-interval '8 seconds' where id=$1 returning floor(extract(epoch from deadline)*1000)::bigint as cutoff",
         [room],
       )
     ).rows[0]
@@ -405,7 +405,11 @@ test('a relay receipt preserves the deadline and binds the answer to the authent
     )
     await assert.rejects(
       submit(body, before - 4000, sign(before - 4000, learner)),
-      /LIVE_RECEIPT_INVALID/,
+      /LIVE_ROUND_CLOSED/,
+    )
+    await assert.rejects(
+      submit(body, before - 9000, sign(before - 9000, learner)),
+      /LIVE_RECEIPT_EXPIRED/,
     )
     assert.deepEqual(await submit(body, before, signature), {
       position: 1,

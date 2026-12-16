@@ -18,6 +18,7 @@ const messages = {
   LIVE_ROUND_CHANGED: 'Trạng thái phòng đã thay đổi. Hãy thử lại.',
   LIVE_RECEIPT_INVALID:
     'Không xác minh được thời điểm gửi. Hãy thử lại nếu câu vẫn còn giờ.',
+  LIVE_RECEIPT_EXPIRED: 'Yêu cầu gửi mất quá lâu. Hãy thử lại nếu câu vẫn còn giờ.',
   LIVE_RECEIPT_UNAVAILABLE: 'Tạm thời chưa gửi được câu trả lời.',
   LIVE_ROUND_CLOSED: 'Câu hiện tại đã đóng hoặc hết giờ.',
   LIVE_ANSWER_LOCKED: 'Bạn đã gửi câu trả lời cho câu này.',
