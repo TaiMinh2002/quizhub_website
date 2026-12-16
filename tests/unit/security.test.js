@@ -25,7 +25,7 @@ it('rejects secret and service-role keys before constructing the browser client'
 it('generates exact-origin CSP without eval or unsafe remote scripts', () => {
   const h = securityHeaders('https://project.supabase.co')
   expect(h['Content-Security-Policy']).toContain(
-    "connect-src 'self' https://project.supabase.co;",
+    "connect-src 'self' https://project.supabase.co wss://project.supabase.co;",
   )
   expect(h['Content-Security-Policy']).toContain("script-src 'self';")
   expect(h['Content-Security-Policy']).not.toContain('unsafe-eval')

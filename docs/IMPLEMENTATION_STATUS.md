@@ -2,6 +2,15 @@
 
 Cập nhật: 16/12/2026. Nguồn yêu cầu: [QUIZHUB_PROJECT_PLAN.md](../QUIZHUB_PROJECT_PLAN.md). Chỉ ghi pass cho kiểm thử đã chạy.
 
+## Phase 7 trên nhánh dev — 16/12/2026
+
+- **Live Quiz** tại `/live` có mã phòng, người chủ trì, từng câu tính giờ và bảng điểm. Phòng cần tài khoản đăng nhập và chứa tối đa 30 người chơi. PostgreSQL giữ phiên bản đề, chặn câu trả lời trễ, chấm điểm và xử lý yêu cầu gửi lại. WebSocket chỉ báo thay đổi cho người được phép đọc phòng. Khi mất kết nối, trang tự tải lại trạng thái định kỳ. Phòng hỗ trợ bốn dạng câu hỏi có sẵn trước Phase 7.
+- **Flashcard** tại `/flashcards` có bộ thẻ riêng, hàng đợi ôn, lật thẻ và bốn mức đánh giá để lên lịch. **Thư viện** tại `/library` có bộ sưu tập đề, theo dõi tác giả và ba huy hiệu theo kết quả học.
+- Trình soạn và lượt thi thường hỗ trợ **ghép cặp**, **sắp xếp** và **rút ngẫu nhiên một số câu độc lập theo lượt**. Câu hỏi có thể đính kèm ảnh và audio trong bucket riêng tư. Người được cấp quyền tải media qua phiên đăng nhập và trình duyệt dùng URL nội bộ trong bộ nhớ. Luồng này dùng phiên xác thực thay cho signed URL. Tác giả có thể xóa tệp chưa được tham chiếu.
+- Thêm nhập câu hỏi từ CSV UTF-8, in hoặc lưu PDF từ trang kết quả qua trình duyệt và lựa chọn tiếng Việt/Anh cho điều hướng, trang chủ và một phần màn hình Live Quiz. Các phần giao diện khác vẫn dùng tiếng Việt. Chấm bài tự luận thủ công chưa được triển khai.
+- Cục bộ đạt lint, 72 ca Vitest, 31 ca SQL/PGlite, 6 ca kiểm tra cấu hình, 1 ca query plan, build, kiểm tra build và tạo bundle 28 migration. SQL xác nhận phòng lưu điểm cho đủ 30 người theo lượt và từ chối người thứ 31. Đây là phép thử giới hạn và tính đúng của dữ liệu. Đạt 117 ca Playwright gồm nền tảng (8), soạn đề và tài khoản (26), phòng thi (20), công cụ (20), lớp học (22), kiểm duyệt (12) và bản build (9). Các luồng Live Quiz và flashcard chạy trên desktop/mobile bằng HTTP và WebSocket fixtures.
+- Nâng cấp từ migration thứ 7 đến thứ 28 chạy thành công trong một giao dịch rollback trên PostgreSQL 17 cục bộ có schema Supabase. Kiểm tra được mục publication Realtime và bucket riêng tư. Chưa đo tải WebSocket thật hoặc kiểm thử upload/download qua API hosted. Năm migration Phase 7 và bản build chưa được áp lên hosted.
+
 ## Tìm đề không dấu, demo và mật khẩu — 16/12/2026
 
 - [Migration tìm đề](../supabase/migrations/20261216080000_accent_insensitive_quiz_search.sql) cho tìm theo một phần tên hoặc mô tả có dấu hay không dấu trong danh mục công khai và lộ trình. Kiểm thử SQL đối chiếu chữ hoa, dấu Unicode tổ hợp, khoảng trắng, bộ lọc chủ đề và đề chia sẻ bằng mã. Gói cài mới có 23 migration và chạy đạt trên PGlite trống.

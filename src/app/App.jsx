@@ -36,6 +36,15 @@ const SpeakingPage = lazy(() => import('../features/exam/SpeakingPage'))
 const ResultPage = lazy(() => import('../features/exam/ResultPage'))
 const HistoryPage = lazy(() => import('../features/exam/HistoryPage'))
 const ImportPage = lazy(() => import('../features/tools/ImportPage'))
+const AuthorMediaPage = lazy(() => import('../features/media/AuthorMediaPage'))
+const LearningLibraryPage = lazy(
+  () => import('../features/library/LearningLibraryPage'),
+)
+const LiveLobbyPage = lazy(() => import('../features/live/LiveLobbyPage'))
+const LiveRoomPage = lazy(() => import('../features/live/LiveRoomPage'))
+const FlashcardsPage = lazy(
+  () => import('../features/flashcards/FlashcardsPage'),
+)
 const DrillPage = lazy(() => import('../features/tools/DrillPage'))
 const CodeSubmissionsPage = lazy(
   () => import('../features/creator/CodeSubmissionsPage'),
@@ -106,6 +115,7 @@ export default function App() {
                   <Route element={<WorkspaceLayout />}>
                     <Route path="creator" element={<CreatorPage />} />
                     <Route path="creator/banks" element={<BanksPage />} />
+                    <Route path="creator/media" element={<AuthorMediaPage />} />
                     <Route path="creator/banks/:id" element={<BankPage />} />
                     <Route path="creator/quizzes" element={<QuizzesPage />} />
                     <Route
@@ -133,6 +143,10 @@ export default function App() {
                       element={<CodeSubmissionsPage />}
                     />
                     <Route path="review" element={<DrillPage />} />
+                    <Route path="flashcards" element={<FlashcardsPage />} />
+                    <Route path="live" element={<LiveLobbyPage />} />
+                    <Route path="library" element={<LearningLibraryPage />} />
+                    <Route path="live/:roomId" element={<LiveRoomPage />} />
                     <Route path="favorites" element={<PersonalListsPage />} />
                     <Route
                       path="reports"

@@ -1,3 +1,4 @@
+import { StructuredQuestionEditor } from './StructuredQuestionEditor'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -83,9 +84,13 @@ export function QuestionEditor({
       </label>
       <BlocksEditor
         label="Nội dung câu hỏi"
+        allowMedia
         value={value.content.blocks}
         onChange={(blocks) => set('content', { blocks })}
       />
+      {['matching', 'ordering'].includes(value.type) && (
+        <StructuredQuestionEditor value={value} set={set} />
+      )}
       {value.type.includes('choice') && (
         <fieldset>
           <legend>Phương án và đáp án đúng</legend>

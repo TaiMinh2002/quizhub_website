@@ -38,21 +38,23 @@ function buildStatsSheet(versions, overviewRows) {
   for (const [version, detail] of [...versions].sort(([a], [b]) => b - a)) {
     const questionColumns = detail.columns.slice(exportColumns.length)
     const correctCounts = questionColumns.map(() => 0)
+    const shownCounts = questionColumns.map(() => 0)
     for (const row of detail.rows) {
       // Objective grading only awards positive points to correct answers.
       row.slice(exportColumns.length).forEach((points, index) => {
+        if (typeof points === 'number') shownCounts[index] += 1
         if (points > 0) correctCounts[index] += 1
       })
     }
     questionColumns.forEach((question, index) => {
       const correct = correctCounts[index]
-      const total = detail.rows.length
+      const total = shownCounts[index]
       rows.push([
         version,
         question,
         correct,
         total,
-        Math.round((10_000 * correct) / total) / 10_000,
+        total ? Math.round((10_000 * correct) / total) / 10_000 : '',
       ])
     })
   }

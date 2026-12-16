@@ -4,12 +4,24 @@ import { randomUUID } from 'node:crypto'
 export const author = '20000000-0000-4000-8000-000000000001',
   learner = '20000000-0000-4000-8000-000000000002',
   other = '20000000-0000-4000-8000-000000000003'
-export async function examFixture() {
+export async function examFixture({ storage = false } = {}) {
   const db = new PGlite()
   try {
     await db.exec(
       `create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}');create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth,public to anon,authenticated;grant execute on function auth.uid() to anon,authenticated;`,
     )
+    if (storage)
+      await db.exec(`
+      create schema storage;
+      create table storage.buckets(id text primary key,name text,public boolean,file_size_limit integer,allowed_mime_types text[]);
+      create table storage.objects(bucket_id text,name text,metadata jsonb,primary key(bucket_id,name));
+      alter table storage.objects enable row level security;
+      grant usage on schema storage to authenticated,anon;
+      grant select,insert,delete on storage.objects to authenticated;
+      create function storage.allow_only_operation(p_operation text) returns boolean language sql stable as $$
+        select p_operation=current_setting('storage.operation',true)
+      $$;
+    `)
     for (const name of (
       await readdir(new URL('../../supabase/migrations', import.meta.url))
     )

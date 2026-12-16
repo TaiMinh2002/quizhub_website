@@ -65,3 +65,22 @@ test('a guest can submit and retry the public demo with no backend', async ({
   await expect(page.getByRole('status')).toContainText('0/4')
   await expect(cards.nth(1)).not.toContainText('Đáp án là “goes”')
 })
+
+test('English navigation persists after reloading', async ({ page }) => {
+  await page.goto('/')
+  await page
+    .getByRole('combobox', { name: 'Ngôn ngữ điều hướng', exact: true })
+    .selectOption('en')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    'Open knowledge.',
+  )
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  const menu = page.getByRole('button', { name: 'Main menu' })
+  if (await menu.isVisible()) await menu.click()
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .getByRole('link', { name: 'Explore', exact: true }),
+  ).toBeAttached()
+})

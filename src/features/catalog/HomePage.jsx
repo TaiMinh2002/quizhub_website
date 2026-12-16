@@ -1,3 +1,4 @@
+import { useTranslation } from '../language/useLanguage'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -16,6 +17,7 @@ import { getTaxonomy } from './api'
 import { CategoryGrid } from './CategoryGrid'
 
 function HomeCatalog() {
+  const t = useTranslation()
   const taxonomy = useQuery({ queryKey: ['taxonomy'], queryFn: getTaxonomy })
   const latest = useQuery({
     queryKey: ['public-quizzes', 'latest', 3],
@@ -27,10 +29,10 @@ function HomeCatalog() {
         <div className="section-heading">
           <h2>
             <LayoutGrid aria-hidden="true" />
-            Lĩnh vực học tập
+            {t('Lĩnh vực học tập')}
           </h2>
           <Link to="/explore">
-            Xem tất cả <ArrowRight size={18} />
+            {t('Xem tất cả')} <ArrowRight size={18} />
           </Link>
         </div>
         {taxonomy.isPending ? (
@@ -53,10 +55,10 @@ function HomeCatalog() {
         <div className="section-heading">
           <h2>
             <Layers aria-hidden="true" />
-            Đề thi mới nhất
+            {t('Đề thi mới nhất')}
           </h2>
           <Link to="/explore">
-            Kho đề thi <ArrowRight size={18} />
+            {t('Kho đề thi')} <ArrowRight size={18} />
           </Link>
         </div>
         {latest.isPending ? (
@@ -89,6 +91,7 @@ function HomeCatalog() {
 }
 
 export default function HomePage() {
+  const t = useTranslation()
   return (
     <>
       <section className="hero">
@@ -101,12 +104,13 @@ export default function HomePage() {
         </div>
         <div className="page-width hero-copy">
           <p className="hero-tag">
-            <Sparkles size={17} aria-hidden="true" /> Mỗi ngày một bước tiến
+            <Sparkles size={17} aria-hidden="true" />{' '}
+            {t('Mỗi ngày một bước tiến')}
           </p>
           <h1>
-            Kiến thức mở.
+            {t('Kiến thức mở.')}
             <br />
-            <em>Khả năng vô hạn.</em>
+            <em>{t('Khả năng vô hạn.')}</em>
           </h1>
           <p className="hero-description">
             Khám phá kho đề thi đa lĩnh vực, luyện tập theo nhịp độ riêng và
@@ -115,16 +119,16 @@ export default function HomePage() {
           <div className="hero-actions">
             <Button asChild>
               <Link to="/explore">
-                Khám phá đề thi <ArrowRight size={20} />
+                {t('Khám phá đề thi')} <ArrowRight size={20} />
               </Link>
             </Button>
             <Button variant="secondary" asChild>
               <Link to="/creator/quizzes/new">
-                <CirclePlus size={20} /> Tạo đề thi
+                <CirclePlus size={20} /> {t('Tạo đề thi')}
               </Link>
             </Button>
             <Button variant="secondary" asChild>
-              <Link to="/demo">Làm bài thử</Link>
+              <Link to="/demo">{t('Làm bài thử')}</Link>
             </Button>
           </div>
         </div>

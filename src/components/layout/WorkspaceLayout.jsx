@@ -1,5 +1,8 @@
+import { useTranslation } from '../../features/language/useLanguage'
 import {
   BookOpen,
+  Layers,
+  Radio,
   ClipboardList,
   Folder,
   Heart,
@@ -22,6 +25,7 @@ import { useId, useState } from 'react'
 import { useAuth } from '../../features/auth/authContext'
 import { NavLink, Outlet } from 'react-router-dom'
 export function WorkspaceLayout({ admin = false, moderation = false }) {
+  const t = useTranslation()
   const { profile } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuId = useId()
@@ -45,17 +49,17 @@ export function WorkspaceLayout({ admin = false, moderation = false }) {
           {learning && <ChevronDown size={17} />}
         </button>
         <nav
-          aria-label="Điều hướng không gian làm việc"
+          aria-label={t('Điều hướng không gian làm việc')}
           id={menuId}
           className={`workspace-nav ${menuOpen ? 'mobile-open' : ''}`}
           onClick={() => setMenuOpen(false)}
         >
-          {learning && <p className="nav-group">Góc học tập</p>}
+          {learning && <p className="nav-group">{t('Góc học tập')}</p>}
           <NavLink
             end
             to={admin ? '/admin' : moderation ? '/moderation' : '/dashboard'}
           >
-            <LayoutDashboard size={18} /> Tổng quan
+            <LayoutDashboard size={18} /> {t('Tổng quan')}
           </NavLink>
           {moderation ? (
             <>
@@ -86,7 +90,7 @@ export function WorkspaceLayout({ admin = false, moderation = false }) {
             </>
           ) : (
             <NavLink to="/profile">
-              <UserRound size={18} /> Hồ sơ
+              <UserRound size={18} /> {t('Hồ sơ')}
             </NavLink>
           )}
           {!admin && profile?.role === 'admin' && (
@@ -96,46 +100,58 @@ export function WorkspaceLayout({ admin = false, moderation = false }) {
           )}
           {learning && (
             <NavLink to="/history">
-              <History size={18} /> Lịch sử làm bài
+              <History size={18} /> {t('Lịch sử làm bài')}
             </NavLink>
           )}
           {learning && (
             <>
               <NavLink to="/classes">
-                <School size={18} /> Lớp học
+                <School size={18} /> {t('Lớp học')}
+              </NavLink>
+              <NavLink to="/library">
+                <Library size={18} /> {t('Thư viện học tập')}
+              </NavLink>
+              <NavLink to="/live">
+                <Radio size={18} /> Live Quiz
+              </NavLink>
+              <NavLink to="/flashcards">
+                <Layers size={18} /> {t('Flashcard')}
               </NavLink>
               <NavLink to="/review">
-                <ListChecks size={18} /> Ôn câu từng làm sai
+                <ListChecks size={18} /> {t('Ôn câu từng làm sai')}
               </NavLink>
               <NavLink to="/favorites">
-                <Heart size={18} /> Đề yêu thích
+                <Heart size={18} /> {t('Đề yêu thích')}
               </NavLink>
               <NavLink to="/reports">
-                <Flag size={18} /> Báo cáo của tôi
+                <Flag size={18} /> {t('Báo cáo của tôi')}
               </NavLink>
-              <p className="nav-group">Tác giả</p>
+              <p className="nav-group">{t('Tác giả')}</p>
               <NavLink end to="/creator">
-                <NotebookPen size={18} /> Không gian tác giả
+                <NotebookPen size={18} /> {t('Không gian tác giả')}
               </NavLink>
               <NavLink to="/creator/banks">
-                <Library size={18} /> Ngân hàng câu hỏi
+                <Library size={18} /> {t('Ngân hàng câu hỏi')}
+              </NavLink>
+              <NavLink to="/creator/media">
+                <Library size={18} /> {t('Ảnh và audio')}
               </NavLink>
               <NavLink to="/creator/quizzes">
-                <ClipboardList size={18} /> Đề của tôi
+                <ClipboardList size={18} /> {t('Đề của tôi')}
               </NavLink>
             </>
           )}
-          {learning && <p className="nav-group">Liên kết</p>}
+          {learning && <p className="nav-group">{t('Liên kết')}</p>}
           {['admin', 'moderator'].includes(profile?.role) && !moderation && (
             <NavLink to="/moderation">
               <Shield size={18} /> Kiểm duyệt
             </NavLink>
           )}
           <NavLink to="/explore">
-            <Compass size={18} /> Khám phá đề thi
+            <Compass size={18} /> {t('Khám phá đề thi')}
           </NavLink>
           <NavLink to="/">
-            <House size={18} /> Về trang chủ
+            <House size={18} /> {t('Về trang chủ')}
           </NavLink>
         </nav>
       </aside>

@@ -1,0 +1,223 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { test } from 'node:test'
+import { examFixture, author, learner, other } from './exam-fixture.mjs'
+
+test('Live Quiz gates a pinned round by membership, deadline and stored scores', async () => {
+  const { db, identity, quiz, rpc } = await examFixture()
+  try {
+    const q = await quiz({ visibility: 'private' })
+    const request = randomUUID()
+    const room = await rpc('create_live_room', [q.id, 30, request])
+    assert.equal(await rpc('create_live_room', [q.id, 30, request]), room)
+    const lobby = await rpc('get_live_room', [room])
+    assert.equal(lobby.phase, 'lobby')
+    assert.match(lobby.code, /^[A-Z0-9]{12}$/)
+    assert.equal((await rpc('list_live_source_quizzes'))[0].id, q.id)
+    await identity(other)
+    await assert.rejects(rpc('get_live_room', [room]), /NOT_FOUND/)
+    assert.equal(
+      (await db.query('select * from public.live_room_signals')).rows.length,
+      0,
+    )
+    assert.deepEqual(await rpc('join_live_room', ['invalid']), {
+      error: 'INVALID_OR_EXPIRED_CODE',
+    })
+    await identity(learner)
+    assert.equal(
+      (await rpc('join_live_room', [lobby.code.toLowerCase()])).room_id,
+      room,
+    )
+    assert.equal((await rpc('join_live_room', [lobby.code])).room_id, room)
+    const joined = await rpc('get_live_room', [room])
+    assert.equal(joined.code, null)
+    assert.equal(joined.member_count, 1)
+    assert.equal(
+      (await db.query('select revision from public.live_room_signals')).rows[0]
+        .revision,
+      joined.revision,
+    )
+    await assert.rejects(
+      db.query('update public.live_room_signals set revision=200'),
+      /permission denied/,
+    )
+    await assert.rejects(
+      rpc('change_live_round', [room, joined.revision, 'next']),
+      /FORBIDDEN/,
+    )
+    await identity(author)
+    await assert.rejects(
+      rpc('change_live_round', [room, lobby.revision, 'next']),
+      /REVISION_CONFLICT/,
+    )
+    await rpc('change_live_round', [room, joined.revision, 'next'])
+    await identity(other)
+    assert.deepEqual(await rpc('join_live_room', [lobby.code]), {
+      error: 'LIVE_ROOM_STARTED',
+    })
+    await identity(learner)
+    const round = await rpc('get_live_room', [room])
+    assert.equal(round.position, 1)
+    assert.equal(round.phase, 'question')
+    assert.equal(round.item.type, 'single_choice')
+    assert.equal(round.ranking, null)
+    assert.equal('answer_key' in round.item, false)
+    await assert.rejects(
+      rpc('answer_live_question', [room, 1, { option_ids: [randomUUID()] }]),
+      /VALIDATION_ERROR/,
+    )
+    const correct = { option_ids: q.questions[0].answer_key.option_ids }
+    assert.deepEqual(await rpc('answer_live_question', [room, 1, correct]), {
+      position: 1,
+      accepted: true,
+    })
+    assert.deepEqual(await rpc('answer_live_question', [room, 1, correct]), {
+      position: 1,
+      accepted: true,
+    })
+    await assert.rejects(
+      rpc('answer_live_question', [
+        room,
+        1,
+        { option_ids: [q.questions[0].options[1].id] },
+      ]),
+      /LIVE_ANSWER_LOCKED/,
+    )
+    assert.deepEqual(
+      (await rpc('get_live_room', [room])).item.response,
+      correct,
+    )
+    await identity(author)
+    await rpc('change_live_round', [room, round.revision, 'close'])
+    const between = await rpc('get_live_room', [room])
+    assert.equal(between.phase, 'between')
+    assert.equal(between.ranking[0].score, 2)
+    await rpc('change_live_round', [room, between.revision, 'next'])
+    await identity(null, 'postgres')
+    await db.query(
+      "update private.live_rooms set deadline=clock_timestamp()-interval '1 second' where id=$1",
+      [room],
+    )
+    await identity(learner)
+    await assert.rejects(
+      rpc('answer_live_question', [
+        room,
+        2,
+        { option_ids: q.questions[1].answer_key.option_ids },
+      ]),
+      /LIVE_ROUND_CLOSED/,
+    )
+    await identity(null, 'postgres')
+    await db.query(
+      "update public.quizzes set moderation_status='hidden' where id=$1",
+      [q.id],
+    )
+    await db.query(
+      "update public.quizzes set moderation_status='visible' where id=$1",
+      [q.id],
+    )
+    await identity(learner)
+    await assert.rejects(rpc('get_live_room', [room]), /NOT_FOUND/)
+    assert.equal(
+      (await db.query('select * from public.live_room_signals')).rows.length,
+      0,
+    )
+  } finally {
+    await db.close()
+  }
+})
+
+test('a full Live Quiz room records a score for each of its 30 players', async () => {
+  const { db, identity, quiz, rpc } = await examFixture()
+  try {
+    const q = await quiz()
+    const room = await rpc('create_live_room', [q.id, 120, randomUUID()])
+    const { code } = await rpc('get_live_room', [room])
+    const players = Array.from({ length: 31 }, () => randomUUID())
+    await identity(null, 'postgres')
+    await db.query('insert into auth.users(id) select unnest($1::uuid[])', [
+      players,
+    ])
+    for (const player of players.slice(0, 30)) {
+      await identity(player)
+      assert.equal((await rpc('join_live_room', [code])).room_id, room)
+    }
+    await identity(players[30])
+    assert.deepEqual(await rpc('join_live_room', [code]), {
+      error: 'LIVE_ROOM_FULL',
+    })
+    await identity(author)
+    const lobby = await rpc('get_live_room', [room])
+    assert.equal(lobby.member_count, 30)
+    await rpc('change_live_round', [room, lobby.revision, 'next'])
+
+    const response = { option_ids: q.questions[0].answer_key.option_ids }
+    for (const player of players.slice(0, 30)) {
+      await identity(player)
+      assert.equal(
+        (await rpc('answer_live_question', [room, 1, response])).accepted,
+        true,
+      )
+    }
+    await identity(author)
+    const round = await rpc('get_live_room', [room])
+    await rpc('change_live_round', [room, round.revision, 'close'])
+    const result = await rpc('get_live_room', [room])
+    assert.equal(result.ranking.length, 30)
+    assert.ok(result.ranking.every(({ score }) => score === 2))
+  } finally {
+    await db.close()
+  }
+})
+
+test('Flashcards are private and review retries do not defer the next review twice', async () => {
+  const { db, identity, rpc } = await examFixture()
+  try {
+    await identity(learner)
+    const args = [null, null, 'Toán', 'Mặt trước', 'Mặt sau', randomUUID()]
+    const saved = await rpc('save_flashcard', args)
+    assert.deepEqual(await rpc('save_flashcard', args), saved)
+    assert.equal('owner_id' in saved, false)
+    assert.equal((await rpc('list_flashcards', ['Toán', true])).due_count, 1)
+    await identity(other)
+    assert.deepEqual((await rpc('list_flashcards')).items, [])
+    await assert.rejects(
+      rpc('review_flashcard', [saved.id, saved.revision, 3]),
+      /NOT_FOUND/,
+    )
+    await assert.rejects(
+      rpc('delete_flashcard', [saved.id, saved.revision]),
+      /NOT_FOUND/,
+    )
+    await identity(learner)
+    const reviewed = await rpc('review_flashcard', [
+      saved.id,
+      saved.revision,
+      3,
+    ])
+    assert.equal(reviewed.interval_days, 4)
+    assert.ok(Date.parse(reviewed.due_at) > Date.now() + 3 * 86400000)
+    assert.deepEqual(
+      await rpc('review_flashcard', [saved.id, saved.revision, 3]),
+      reviewed,
+    )
+    await assert.rejects(
+      rpc('review_flashcard', [saved.id, reviewed.revision, 1]),
+      /FLASHCARD_NOT_DUE/,
+    )
+    assert.equal((await rpc('list_flashcards', ['Toán', true])).total, 0)
+    const updated = await rpc('save_flashcard', [
+      saved.id,
+      reviewed.revision,
+      'Toán',
+      'Đã sửa',
+      'Mặt sau',
+    ])
+    assert.equal(updated.interval_days, 0)
+    assert.equal((await rpc('list_flashcards', ['Toán', true])).total, 1)
+    await rpc('delete_flashcard', [saved.id, updated.revision])
+    assert.equal((await rpc('list_flashcards')).total, 0)
+  } finally {
+    await db.close()
+  }
+})

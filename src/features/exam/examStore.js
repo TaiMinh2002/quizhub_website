@@ -53,6 +53,13 @@ export function sameChange(change, server) {
       [...left.option_ids].sort().join(',') ===
       [...right.option_ids].sort().join(',')
     )
+  if (left?.pairs && right?.pairs)
+    return (
+      Object.keys(left.pairs).length === Object.keys(right.pairs).length &&
+      Object.entries(left.pairs).every(
+        ([id, match]) => right.pairs[id] === match,
+      )
+    )
   return JSON.stringify(left) === JSON.stringify(right)
 }
 
@@ -89,6 +96,39 @@ export function safePendingRecord(record, payload) {
           item.options.some((option) => option.id === id),
         )
       )
+    if (item.type === 'ordering')
+      return (
+        Object.keys(response).length === 1 &&
+        Array.isArray(response.order_ids) &&
+        response.order_ids.length === item.options.length &&
+        new Set(response.order_ids).size === item.options.length &&
+        response.order_ids.every((id) =>
+          item.options.some((option) => option.id === id),
+        )
+      )
+    if (item.type === 'matching') {
+      if (
+        Object.keys(response).length !== 1 ||
+        !response.pairs ||
+        typeof response.pairs !== 'object' ||
+        Array.isArray(response.pairs)
+      )
+        return false
+      const pairs = Object.entries(response.pairs)
+      return (
+        pairs.length > 0 &&
+        new Set(Object.values(response.pairs)).size === pairs.length &&
+        pairs.every(
+          ([left, right]) =>
+            item.options.some(
+              (option) => option.id === left && option.side === 'left',
+            ) &&
+            item.options.some(
+              (option) => option.id === right && option.side === 'right',
+            ),
+        )
+      )
+    }
     if (item.type === 'true_false')
       return (
         Object.keys(response).length === 1 &&

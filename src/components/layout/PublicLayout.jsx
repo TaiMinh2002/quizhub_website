@@ -1,4 +1,8 @@
 import {
+  useLanguage,
+  useTranslation,
+} from '../../features/language/useLanguage'
+import {
   Link,
   NavLink,
   Outlet,
@@ -25,6 +29,7 @@ function Brand() {
 }
 
 function SearchDialog({ onOpen }) {
+  const t = useTranslation()
   const dialog = useRef(null)
   const navigate = useNavigate()
   const input = useRef(null)
@@ -38,7 +43,7 @@ function SearchDialog({ onOpen }) {
     <>
       <button
         className="icon-button"
-        aria-label="Tìm kiếm đề thi"
+        aria-label={t('Tìm kiếm đề thi')}
         onClick={() => {
           onOpen()
           dialog.current.showModal()
@@ -50,14 +55,14 @@ function SearchDialog({ onOpen }) {
       <dialog
         ref={dialog}
         className="confirm-dialog site-search"
-        aria-label="Tìm kiếm đề thi"
+        aria-label={t('Tìm kiếm đề thi')}
       >
         <form role="search" onSubmit={submit}>
-          <label htmlFor="site-query">Tìm kiếm đề thi</label>
+          <label htmlFor="site-query">{t('Tìm kiếm đề thi')}</label>
           <button
             type="button"
             className="icon-button"
-            aria-label="Đóng"
+            aria-label={t('Đóng')}
             onClick={() => dialog.current.close()}
           >
             <X />
@@ -67,10 +72,10 @@ function SearchDialog({ onOpen }) {
             type="search"
             name="q"
             maxLength={100}
-            placeholder="Tên hoặc mô tả đề thi"
+            placeholder={t('Tên hoặc mô tả đề thi')}
             ref={input}
           />
-          <button className="button">Tìm</button>
+          <button className="button">{t('Tìm')}</button>
         </form>
       </dialog>
     </>
@@ -78,6 +83,8 @@ function SearchDialog({ onOpen }) {
 }
 
 export function PublicLayout() {
+  const t = useTranslation()
+  const { language, setLanguage } = useLanguage()
   const { theme, setTheme } = useThemeStore()
   const auth = useAuth()
   const { pathname, search } = useLocation()
@@ -104,7 +111,7 @@ export function PublicLayout() {
   return (
     <>
       <a className="skip-link" href="#main">
-        Đến nội dung chính
+        {t('Đến nội dung chính')}
       </a>
       <header
         className="header"
@@ -123,7 +130,7 @@ export function PublicLayout() {
           <button
             ref={menuToggle}
             className="icon-button nav-toggle"
-            aria-label="Menu chính"
+            aria-label={t('Menu chính')}
             aria-controls="site-navigation"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(!menuOpen)}
@@ -131,24 +138,24 @@ export function PublicLayout() {
             {menuOpen ? <X /> : <Menu />}
           </button>
           <nav
-            aria-label="Điều hướng chính"
+            aria-label={t('Điều hướng chính')}
             id="site-navigation"
             className={menuOpen ? 'is-open' : ''}
           >
-            <NavLink to="/">Trang chủ</NavLink>
-            <NavLink to="/explore">Khám phá</NavLink>
-            <NavLink to="/join">Nhập mã</NavLink>
+            <NavLink to="/">{t('Trang chủ')}</NavLink>
+            <NavLink to="/explore">{t('Khám phá')}</NavLink>
+            <NavLink to="/join">{t('Nhập mã')}</NavLink>
             <NavLink className="study-link" to="/dashboard">
-              Góc học tập
+              {t('Góc học tập')}
             </NavLink>
             {auth.session && (
               <Link className="mobile-profile" to="/profile">
-                Hồ sơ
+                {t('Hồ sơ')}
               </Link>
             )}
             {!auth.session && showAccountLinks && (
               <Link className="mobile-registration" to="/register">
-                Đăng ký
+                {t('Đăng ký')}
               </Link>
             )}
           </nav>
@@ -157,39 +164,39 @@ export function PublicLayout() {
               <NotificationBell profile={auth.profile} />
             )}
             <SearchDialog onOpen={() => setMenuOpen(false)} />
-            <label className="icon-button theme-label" title="Giao diện">
+            <label className="icon-button theme-label" title={t('Giao diện')}>
               <Sun className="light-icon" size={22} aria-hidden="true" />
               <Moon className="dark-icon" size={21} aria-hidden="true" />
               <select
-                aria-label="Giao diện"
+                aria-label={t('Giao diện')}
                 value={theme}
                 onChange={(event) => setTheme(event.target.value)}
               >
-                <option value="system">Theo thiết bị</option>
-                <option value="light">Sáng</option>
-                <option value="dark">Tối</option>
+                <option value="system">{t('Theo thiết bị')}</option>
+                <option value="light">{t('Sáng')}</option>
+                <option value="dark">{t('Tối')}</option>
               </select>
             </label>
             {auth.session ? (
               <>
                 <Link className="account-link" to="/profile">
-                  Hồ sơ
+                  {t('Hồ sơ')}
                 </Link>
                 <button
                   className="button button-secondary logout-link"
                   onClick={logout}
                 >
-                  Đăng xuất
+                  {t('Đăng xuất')}
                 </button>
               </>
             ) : (
               showAccountLinks && (
                 <>
                   <Link className="account-link" to="/login">
-                    Đăng nhập
+                    {t('Đăng nhập')}
                   </Link>
                   <Link className="button registration" to="/register">
-                    Đăng ký
+                    {t('Đăng ký')}
                   </Link>
                 </>
               )
@@ -208,7 +215,17 @@ export function PublicLayout() {
       <footer>
         <div className="page-width">
           <Brand />
-          <p>Học theo cách của bạn. Tiến bộ mỗi ngày.</p>
+          <p>{t('Học theo cách của bạn. Tiến bộ mỗi ngày.')}</p>
+          <label>
+            {language === 'en' ? 'Navigation language' : 'Ngôn ngữ điều hướng'}
+            <select
+              value={language}
+              onChange={(event) => setLanguage(event.target.value)}
+            >
+              <option value="vi">Tiếng Việt</option>
+              <option value="en">English</option>
+            </select>
+          </label>
         </div>
       </footer>
     </>

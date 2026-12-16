@@ -1,4 +1,24 @@
 const messages = {
+  MEDIA_UNAVAILABLE: 'Kho tệp câu hỏi chưa được cấu hình.',
+  MEDIA_RESERVATION_EXPIRED: 'Yêu cầu tải tệp đã hết hạn. Hãy chọn tệp lại.',
+  MEDIA_UPLOAD_REQUIRED: 'Tệp phải được tải lên hoàn chỉnh trước khi đính kèm.',
+  MEDIA_IN_USE: 'Tệp đang được sử dụng hoặc chưa xóa xong.',
+  MEDIA_WAIT_UPLOAD:
+    'Tệp còn trong thời gian tải lên. Hãy thử xóa sau khi yêu cầu hết hạn.',
+  INVALID_QUIZ_SAMPLE:
+    'Số câu rút phải nằm trong tổng số câu của đề và đề không có nhóm đọc hiểu.',
+  COLLECTION_NAME_EXISTS: 'Tên bộ sưu tập đã được sử dụng.',
+  LIVE_QUIZ_UNAVAILABLE: 'Hãy chọn đề trắc nghiệm đã xuất bản của bạn đang mở.',
+  LIVE_ROOM_LIMIT:
+    'Đã đạt giới hạn phòng. Hãy kết thúc phòng đang mở hoặc thử lại sau.',
+  LIVE_ROOM_STARTED:
+    'Phòng đã bắt đầu. Chỉ người đã tham gia mới vào lại được.',
+  LIVE_ROOM_FULL: 'Phòng đã đủ 30 người chơi.',
+  LIVE_ROOM_EMPTY: 'Cần ít nhất một người chơi trước khi bắt đầu.',
+  LIVE_ROUND_CHANGED: 'Trạng thái phòng đã thay đổi. Hãy thử lại.',
+  LIVE_ROUND_CLOSED: 'Câu hiện tại đã đóng hoặc hết giờ.',
+  LIVE_ANSWER_LOCKED: 'Bạn đã gửi câu trả lời cho câu này.',
+  FLASHCARD_NOT_DUE: 'Thẻ này chưa đến lịch ôn.',
   CONTENT_DELETED:
     'Người viết đã xóa nội dung; không thể khôi phục bằng moderation.',
   CLASS_ARCHIVED: 'Lớp đã lưu trữ, không thể ghi thay đổi mới.',

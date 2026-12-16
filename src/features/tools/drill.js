@@ -3,6 +3,15 @@ import { normalizeAnswer } from '../creator/schemas'
 export function drillCorrect(item, response) {
   if (!response) return false
   const key = item.answer_key
+  if (item.type === 'ordering')
+    return (
+      key.order_ids.length === response.order_ids?.length &&
+      key.order_ids.every((id, index) => response.order_ids[index] === id)
+    )
+  if (item.type === 'matching')
+    return Object.entries(key.pairs).every(
+      ([left, right]) => response.pairs?.[left] === right,
+    )
   if (item.type.includes('choice'))
     return (
       Array.isArray(response.option_ids) &&

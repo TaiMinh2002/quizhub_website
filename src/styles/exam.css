@@ -1172,3 +1172,31 @@
   padding: 0.75rem;
   background: var(--soft);
 }
+
+@media print {
+  body:has(.result-page) {
+    color: #000;
+    background: #fff;
+  }
+
+  body:has(.result-page) .header,
+  body:has(.result-page) footer,
+  body:has(.result-page) .skip-link,
+  .result-page .result-actions,
+  .result-page .review-filters,
+  .result-page button {
+    display: none !important;
+  }
+
+  .result-page,
+  .result-page * {
+    color: #000 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  .result-page .review-card {
+    break-inside: avoid;
+  }
+}

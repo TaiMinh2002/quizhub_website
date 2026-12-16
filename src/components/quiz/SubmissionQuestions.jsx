@@ -1,6 +1,9 @@
+import { StructuredAnswerSummary } from './StructuredAnswer'
 import { ContentBlocks } from './ContentBlocks'
 
 function SubmittedAnswer({ item }) {
+  if (item.type === 'ordering' || item.type === 'matching')
+    return <StructuredAnswerSummary item={item} answer={item.response} />
   if (!item.response) return <p>Chưa trả lời</p>
   if (item.type === 'fill_blank') return <p>{item.response.text}</p>
   if (item.type === 'true_false') {

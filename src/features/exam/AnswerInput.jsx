@@ -1,5 +1,8 @@
+import { StructuredAnswerInput } from '../../components/quiz/StructuredAnswer'
 export function AnswerInput({ item, value, onChange, disabled = false }) {
   const response = value?.response ?? null
+  if (item.type === 'ordering' || item.type === 'matching')
+    return <StructuredAnswerInput {...{ item, response, onChange, disabled }} />
   if (item.type === 'single_choice' || item.type === 'multiple_choice')
     return (
       <fieldset disabled={disabled} className="answer-options">

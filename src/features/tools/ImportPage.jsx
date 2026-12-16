@@ -5,6 +5,7 @@ import { useCreatorQuery } from '../creator/useCreator'
 import { useTopics } from '../catalog/api'
 import { QueryState } from '../community/QueryState'
 import { compileRow, makeBatches } from './importRows'
+import { MAX_FILE } from './importFormat'
 import { rpc } from '../../lib/rpc'
 import { errorMessage } from '../../lib/errors'
 export default function ImportPage() {
@@ -43,12 +44,19 @@ export default function ImportPage() {
     setRows([])
     setCompiled([])
     setBatches(null)
-    if (!file || !/\.xlsx$/i.test(file.name) || file.size > 2 * 1024 * 1024) {
-      setMessage('Chỉ nhận .xlsx, tối đa 2 MB.')
+    if (!file || !/\.(xlsx|csv)$/i.test(file.name) || file.size > MAX_FILE) {
+      setMessage('Chỉ nhận .xlsx hoặc .csv UTF-8, tối đa 2 MB.')
       setBusy(false)
       return
     }
     try {
+      if (/\.csv$/i.test(file.name)) {
+        const { parseCsv } = await import('./parseCsv')
+        const parsed = parseCsv(await file.text())
+        preview(parsed)
+        if (!parsed.length) setMessage('Tệp CSV không có dòng dữ liệu.')
+        return
+      }
       const buffer = await file.arrayBuffer()
       const worker = new Worker(
         new URL('./import.worker.js', import.meta.url),
@@ -112,7 +120,7 @@ export default function ImportPage() {
   return (
     <section>
       <Link to={`/creator/banks/${id}`}>← Ngân hàng</Link>
-      <h1>Nhập câu hỏi Excel</h1>
+      <h1>Nhập câu hỏi Excel hoặc CSV</h1>
       <p>
         File được xử lý trên máy, không tải workbook lên Storage. Tối đa 2 MB,
         500 dòng, 50 câu/batch. Không nhập nhóm đọc hiểu.
@@ -146,7 +154,7 @@ export default function ImportPage() {
                     Chọn workbook
                     <input
                       type="file"
-                      accept=".xlsx"
+                      accept=".xlsx,.csv"
                       disabled={busy || Boolean(batches)}
                       onChange={(e) => void parse(e.target.files[0])}
                     />

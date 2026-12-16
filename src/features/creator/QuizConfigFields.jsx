@@ -107,6 +107,24 @@ export function QuizConfigFields({
         />
       </label>
       <label>
+        Số câu rút ngẫu nhiên mỗi lượt
+        <input
+          type="number"
+          min={1}
+          max={100}
+          value={config.random_question_count ?? ''}
+          onChange={(event) =>
+            field(
+              'random_question_count',
+              event.target.value ? Number(event.target.value) : null,
+            )
+          }
+        />
+        <small>
+          Để trống để dùng toàn bộ câu. Đề rút câu cần dùng câu độc lập.
+        </small>
+      </label>
+      <label>
         Số lượt tối đa (để trống nếu không giới hạn)
         <input
           type="number"

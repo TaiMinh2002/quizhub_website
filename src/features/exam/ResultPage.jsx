@@ -1,3 +1,4 @@
+import { StructuredAnswerSummary } from '../../components/quiz/StructuredAnswer'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -111,6 +112,19 @@ function ScoreHeader({ result }) {
 
 function ReviewAnswers({ item }) {
   const key = item.answer_key
+  if (item.type === 'ordering' || item.type === 'matching')
+    return (
+      <div className="review-pair">
+        <div>
+          <h4>Câu trả lời của bạn</h4>
+          <StructuredAnswerSummary item={item} answer={item.response} />
+        </div>
+        <div>
+          <h4>Đáp án đúng</h4>
+          <StructuredAnswerSummary item={item} answer={key} />
+        </div>
+      </div>
+    )
   if (item.options?.length)
     return (
       <ul className="review-options">
@@ -315,6 +329,13 @@ export default function ResultPage() {
         </p>
       )}
       <div className="result-actions">
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={() => window.print()}
+        >
+          In / lưu PDF
+        </button>
         <Link className="button button-secondary" to="/history">
           <History size={17} /> Lịch sử làm bài
         </Link>

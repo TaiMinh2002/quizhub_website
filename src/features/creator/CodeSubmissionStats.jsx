@@ -44,8 +44,8 @@ export function CodeSubmissionStats({ quizId, filters }) {
             {data.versions.length ? (
               <>
                 <p>
-                  Số lượt trả lời đúng chia cho tổng lượt nộp của phiên bản. Câu
-                  bỏ trống cũng tính vào tổng lượt nộp.
+                  Số lượt trả lời đúng chia cho số lượt nhận được câu đó. Câu bỏ
+                  trống cũng tính vào tổng lượt nộp.
                 </p>
                 {data.versions.map((version, index) => (
                   <details key={version.version_no} open={index === 0}>
@@ -69,10 +69,17 @@ export function CodeSubmissionStats({ quizId, filters }) {
                             <th scope="row">Câu {question.position}</th>
                             <td>
                               {formatNumber.format(question.correct_count)} /{' '}
-                              {formatNumber.format(version.submission_count)}
+                              {formatNumber.format(
+                                question.shown_count ??
+                                  version.submission_count,
+                              )}
                             </td>
                             <td>
-                              {formatNumber.format(question.correct_percent)}%
+                              {question.correct_percent === null
+                                ? '—'
+                                : formatNumber.format(
+                                    question.correct_percent,
+                                  ) + '%'}
                             </td>
                           </tr>
                         ))}

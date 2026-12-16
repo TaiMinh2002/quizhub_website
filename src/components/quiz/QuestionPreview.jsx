@@ -1,3 +1,4 @@
+import { StructuredAnswerSummary } from './StructuredAnswer'
 import { ContentBlocks } from './ContentBlocks'
 export function QuestionPreview({
   question,
@@ -34,6 +35,9 @@ export function QuestionPreview({
       {showAnswer && (
         <details>
           <summary>{answerLabel}</summary>
+          {['matching', 'ordering'].includes(question.type) && (
+            <StructuredAnswerSummary item={question} answer={key} />
+          )}
           {question.type === 'true_false' && (
             <p>{key?.value ? 'Đúng' : 'Sai'}</p>
           )}

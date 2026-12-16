@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 const MathBlock = lazy(() => import('./MathBlock'))
+const QuestionMedia = lazy(() => import('../../features/media/QuestionMedia'))
 const CodeBlock = lazy(() => import('./CodeBlock'))
 export function ContentBlocks({ blocks = [] }) {
   return (
@@ -19,6 +20,10 @@ export function ContentBlocks({ blocks = [] }) {
             }
           >
             <CodeBlock block={block} />
+          </Suspense>
+        ) : block.kind === 'image' || block.kind === 'audio' ? (
+          <Suspense key={index} fallback={<p>{block.text}</p>}>
+            <QuestionMedia block={block} />
           </Suspense>
         ) : (
           <p key={index}>{block.text}</p>

@@ -18,6 +18,35 @@ export const emptyQuestion = () => ({
   tags: [],
 })
 export function questionForType(type, previous) {
+  if (type === 'ordering') {
+    const options = [newOption(), newOption()]
+    return {
+      ...previous,
+      type,
+      options,
+      answer_key: { order_ids: options.map((option) => option.id) },
+    }
+  }
+  if (type === 'matching') {
+    const left = [newOption(), newOption()].map((option) => ({
+      ...option,
+      side: 'left',
+    }))
+    const right = [newOption(), newOption()].map((option) => ({
+      ...option,
+      side: 'right',
+    }))
+    return {
+      ...previous,
+      type,
+      options: [...left, ...right],
+      answer_key: {
+        pairs: Object.fromEntries(
+          left.map((option, index) => [option.id, right[index].id]),
+        ),
+      },
+    }
+  }
   const options = type.includes('choice')
     ? [
         newOption(),
@@ -51,11 +80,25 @@ const block = z
       .optional(),
   })
   .strict()
-export function blocksSchema(max, allowEmpty = false) {
+const mediaBlock = z
+  .object({
+    kind: z.enum(['image', 'audio']),
+    text: z.string().trim().min(1).max(300),
+    asset_id: z.uuid(),
+  })
+  .strict()
+
+export function blocksSchema(max, allowEmpty = false, allowMedia = false) {
   return z
-    .array(block)
+    .array(allowMedia ? z.union([block, mediaBlock]) : block)
     .min(allowEmpty ? 0 : 1, 'Cần ít nhất một khối nội dung.')
     .max(30)
+    .refine(
+      (blocks) =>
+        blocks.filter((item) => ['image', 'audio'].includes(item.kind))
+          .length <= 4,
+      'Tối đa 4 ảnh hoặc audio mỗi câu.',
+    )
     .refine(
       (blocks) =>
         blocks.reduce((sum, item) => sum + item.text.length, 0) <= max,
@@ -65,11 +108,12 @@ export function blocksSchema(max, allowEmpty = false) {
 export const questionSchema = z
   .object({
     type: z.enum(Object.keys(questionTypes)),
-    content: z.object({ blocks: blocksSchema(10000) }).strict(),
+    content: z.object({ blocks: blocksSchema(10000, false, true) }).strict(),
     options: z.array(
       z
         .object({
           id: z.uuid(),
+          side: z.enum(['left', 'right']).optional(),
           text: z
             .string()
             .trim()
@@ -92,6 +136,50 @@ export const questionSchema = z
       ctx.addIssue({ code: 'custom', message, path })
     }
     const key = value.answer_key
+    if (value.type === 'ordering' || value.type === 'matching') {
+      const ids = value.options.map((option) => option.id)
+      const labels = value.options.map((option) => option.text)
+      if (
+        ids.length < 2 ||
+        ids.length > 8 ||
+        new Set(ids).size !== ids.length ||
+        new Set(labels).size !== labels.length
+      )
+        issue('Nhập 2–8 mục với nội dung khác nhau.', ['options'])
+      if (value.type === 'ordering') {
+        if (
+          value.options.some((option) => option.side) ||
+          Object.keys(key).length !== 1 ||
+          !Array.isArray(key.order_ids) ||
+          key.order_ids.length !== ids.length ||
+          new Set(key.order_ids).size !== ids.length ||
+          key.order_ids.some((id) => !ids.includes(id))
+        )
+          issue('Thứ tự đáp án phải chứa đủ các mục.')
+      } else {
+        const left = value.options.filter((option) => option.side === 'left')
+        const right = value.options.filter((option) => option.side === 'right')
+        const pairs = key.pairs
+        if (
+          left.length < 2 ||
+          left.length !== right.length ||
+          left.length + right.length !== ids.length ||
+          Object.keys(key).length !== 1 ||
+          !pairs ||
+          typeof pairs !== 'object' ||
+          Array.isArray(pairs) ||
+          Object.keys(pairs).length !== left.length ||
+          new Set(Object.values(pairs)).size !== right.length ||
+          left.some(
+            (option) => !right.some((match) => match.id === pairs[option.id]),
+          )
+        )
+          issue('Nhập từ 2 đến 4 cặp đầy đủ.')
+      }
+      return
+    }
+    if (value.options.some((option) => option.side))
+      issue('Loại câu này không sử dụng cột ghép cặp.', ['options'])
     const allowed = value.type.includes('choice')
       ? ['option_ids']
       : value.type === 'true_false'
@@ -188,6 +276,13 @@ export const configSchema = z
     visibility: z.enum(['private', 'unlisted', 'public']),
     duration_seconds: z.number().int().min(60).max(10800).nullable(),
     max_attempts: z.number().int().min(1).max(20).nullable(),
+    random_question_count: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .nullable()
+      .optional(),
     opens_at: z.iso.datetime({ offset: true }).nullable(),
     closes_at: z.iso.datetime({ offset: true }).nullable(),
     review_policy: z.enum(['immediate', 'after_close', 'score_only']),

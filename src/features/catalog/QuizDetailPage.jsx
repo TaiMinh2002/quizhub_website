@@ -36,6 +36,11 @@ import {
 } from '../community/useCommunity'
 import { startRequestId, clearStartRequest } from '../exam/startRequest'
 
+const QuizLibraryActions = lazy(() =>
+  import('../library/QuizLibraryActions').then((module) => ({
+    default: module.QuizLibraryActions,
+  })),
+)
 const QuizCommunity = lazy(() => import('../community/QuizCommunity'))
 const modes = {
   exam: 'Thi có thời gian',
@@ -312,6 +317,11 @@ function Detail({ query, id }) {
       <div className="detail-columns">
         <div className="detail-main">
           <QuizOverview quiz={quiz} />
+          {active && quiz.visibility === 'public' && (
+            <Suspense fallback={null}>
+              <QuizLibraryActions quizId={id} />
+            </Suspense>
+          )}
         </div>
         <StartPanel query={query} id={id} />
         <Suspense fallback={<Skeleton />}>
