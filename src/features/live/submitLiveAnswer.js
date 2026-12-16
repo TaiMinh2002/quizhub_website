@@ -1,8 +1,11 @@
 import { rpc } from '../../lib/rpc'
 import { supabase } from '../../lib/supabase'
 
-export async function submitLiveAnswer(params) {
-  if (import.meta.env.VITE_LIVE_RECEIPT_RELAY !== 'true')
+export async function submitLiveAnswer(params, room) {
+  const elapsed = performance.now() - room.anchor.monotonicMs
+  const remaining = Date.parse(room.deadline) - room.anchor.serverMs - elapsed
+  // Only requests close to the cutoff need the earlier edge timestamp.
+  if (import.meta.env.VITE_LIVE_RECEIPT_RELAY !== 'true' || remaining > 1500)
     return rpc('answer_live_question', params)
 
   const { data, error } = await supabase.auth.getSession()
