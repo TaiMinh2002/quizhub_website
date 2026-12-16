@@ -51,11 +51,18 @@ async function signInFixture(page, next, handler) {
 test('join Live Quiz, submit only the current round and refresh after a Realtime update', async ({
   page,
 }) => {
-  let phase = 'question'
+  let phase = 'lobby'
+  let reads = 0
+  const channels = new Map()
+  const item = {
+    id: 'question',
+    type: 'true_false',
+    content: { blocks: [{ kind: 'text', text: 'Hà Nội là thủ đô Việt Nam.' }] },
+    options: [],
+    response: null,
+  }
   let answer
   let socket
-  let joinRef
-  let subscription
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
     socket = ws
     ws.onMessage((message) => {
@@ -71,8 +78,8 @@ test('join Live Quiz, submit only the current round and refresh after a Realtime
             payload.payload,
           ]
       if (event === 'phx_join') {
-        joinRef = channelJoinRef
-        subscription = { topic, config: body.config }
+        const joinRef = channelJoinRef
+        channels.set(topic, { isArray, joinRef, config: body.config })
         const data = { status: 'ok', response: {} }
         socket.send(
           JSON.stringify(
@@ -95,32 +102,26 @@ test('join Live Quiz, submit only the current round and refresh after a Realtime
       expect(params.p_code).toBe('ABCDEF123456')
       return { room_id: roomId }
     }
-    if (endpoint === 'get_live_room')
+    if (endpoint === 'get_live_room') {
+      reads++
       return {
         id: roomId,
         title: 'Đề nhanh',
         phase,
-        position: 1,
+        position: phase === 'lobby' ? 0 : 1,
         count: 1,
-        revision: 3,
+        revision: { lobby: 3, question: 4, finished: 5 }[phase],
         is_host: false,
         member_count: 1,
         server_now: new Date().toISOString(),
         deadline: new Date(Date.now() + 20000).toISOString(),
-        item: {
-          id: 'question',
-          type: 'true_false',
-          content: {
-            blocks: [{ kind: 'text', text: 'Hà Nội là thủ đô Việt Nam.' }],
-          },
-          options: [],
-          response: answer,
-        },
+        item: phase === 'question' ? { ...item, response: answer } : null,
         ranking:
           phase === 'finished'
             ? [{ name: 'Người chơi', score: 1, you: true }]
             : null,
       }
+    }
     if (endpoint === 'answer_live_question') {
       expect(params.p_room_id).toBe(roomId)
       expect(params.p_position).toBe(1)
@@ -130,28 +131,40 @@ test('join Live Quiz, submit only the current round and refresh after a Realtime
   })
   await page.getByLabel('Mã phòng').fill('ABCDEF123456')
   await page.getByRole('button', { name: 'Vào phòng' }).click()
+  await expect(page.getByRole('heading', { name: 'Phòng chờ' })).toBeVisible()
+  const roomTopic = 'realtime:live-room:v2:' + roomId
+  const personalTopic = 'realtime:live-opening:' + roomId + ':' + user.id
+  await expect.poll(() => channels.size).toBe(2)
+  await expect.poll(() => reads).toBeGreaterThanOrEqual(2)
+  const send = (topic, event, payload) => {
+    const { isArray, joinRef, config } = channels.get(topic)
+    expect(config.private).toBe(true)
+    const update = { type: 'broadcast', event, payload }
+    socket.send(
+      JSON.stringify(
+        isArray
+          ? [joinRef, null, topic, 'broadcast', update]
+          : { topic, event: 'broadcast', payload: update },
+      ),
+    )
+  }
+  const readsBeforeOpening = reads
+  phase = 'question'
+  send(roomTopic, 'room_changed', { revision: 4, opening: true })
+  send(personalTopic, 'first_question', {
+    revision: 4,
+    deadline: new Date(Date.now() + 20000).toISOString(),
+    server_now: new Date().toISOString(),
+    item,
+  })
   await expect(page.getByRole('heading', { name: 'Câu 1/1' })).toBeVisible()
+  expect(reads).toBe(readsBeforeOpening)
   await page.getByRole('radio', { name: 'Đúng' }).check()
   await page.getByRole('button', { name: 'Gửi trả lời' }).click()
   await expect(page.getByText('Đã nhận câu trả lời.')).toBeVisible()
   expect(answer).toEqual({ value: true })
-  await expect.poll(() => Boolean(subscription)).toBe(true)
   phase = 'finished'
-  expect(subscription.config.private).toBe(true)
-  const update = {
-    type: 'broadcast',
-    event: 'room_changed',
-    payload: { revision: 4 },
-  }
-  const topic = 'realtime:live-room:v2:' + roomId
-  expect(subscription.topic).toBe(topic)
-  socket.send(
-    JSON.stringify(
-      joinRef
-        ? [joinRef, null, topic, 'broadcast', update]
-        : { topic, event: 'broadcast', payload: update },
-    ),
-  )
+  send(roomTopic, 'room_changed', { revision: 5 })
   await expect(
     page.getByRole('heading', { name: 'Kết quả cuối cùng' }),
   ).toBeVisible()

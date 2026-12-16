@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 export const author = '20000000-0000-4000-8000-000000000001',
   learner = '20000000-0000-4000-8000-000000000002',
   other = '20000000-0000-4000-8000-000000000003'
-export async function examFixture({ storage = false } = {}) {
+export async function examFixture({ storage = false, realtime = false } = {}) {
   const db = new PGlite()
   try {
     await db.exec(
@@ -20,6 +20,21 @@ export async function examFixture({ storage = false } = {}) {
       grant select,insert,delete on storage.objects to authenticated;
       create function storage.allow_only_operation(p_operation text) returns boolean language sql stable as $$
         select p_operation=current_setting('storage.operation',true)
+      $$;
+    `)
+    if (realtime)
+      await db.exec(`
+      create schema realtime;
+      create table realtime.messages(topic text, extension text, event text, payload jsonb, private boolean);
+      alter table realtime.messages enable row level security;
+      grant usage on schema realtime to authenticated;
+      grant select on realtime.messages to authenticated;
+      create function realtime.topic() returns text language sql stable as $$
+        select current_setting('test.realtime_topic',true)
+      $$;
+      create function realtime.send(p_payload jsonb,p_event text,p_topic text,p_private boolean)
+        returns void language sql as $$
+        insert into realtime.messages values(p_topic,'broadcast',p_event,p_payload,p_private)
       $$;
     `)
     for (const name of (

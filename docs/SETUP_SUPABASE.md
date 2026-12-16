@@ -18,14 +18,14 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_KEY
 
 ## 2. Cài schema trước khi tạo user
 
-**Project trống chỉ có URL/key chưa đủ:** QuizHub cần 29 migration, trigger tạo profile, RPC và taxonomy seed.
+**Project trống chỉ có URL/key chưa đủ:** QuizHub cần 30 migration, trigger tạo profile, RPC và taxonomy seed.
 
 ```bash
 npm ci
 npm run db:bundle
 ```
 
-Lệnh tạo hai tệp SQL trên máy, không kết nối cơ sở dữ liệu. Dùng `artifacts/hosted-bootstrap.sql` cho dự án trống. Trong **SQL Editor** của đúng project hosted được cho phép, mở query mới, dán nội dung file, review rồi Run **một lần**. File có 29 migration theo thứ tự + seed trong một transaction, từ chối khi đã có `public.profiles` hoặc Auth users. Nếu project đã có dữ liệu/user hoặc schema chạy dở, dừng để rà soát, không reset/xóa dữ liệu hoặc chạy bundle lặp lại. Nếu báo lỗi, lưu thông báo lỗi và kiểm tra transaction rollback trước khi thử lại.
+Lệnh tạo hai tệp SQL trên máy, không kết nối cơ sở dữ liệu. Dùng `artifacts/hosted-bootstrap.sql` cho dự án trống. Trong **SQL Editor** của đúng project hosted được cho phép, mở query mới, dán nội dung file, review rồi Run **một lần**. File có 30 migration theo thứ tự + seed trong một transaction, từ chối khi đã có `public.profiles` hoặc Auth users. Nếu project đã có dữ liệu/user hoặc schema chạy dở, dừng để rà soát, không reset/xóa dữ liệu hoặc chạy bundle lặp lại. Nếu báo lỗi, lưu thông báo lỗi và kiểm tra transaction rollback trước khi thử lại.
 
 Đây là cài mới schema, không chuyển user, bank, đề mẫu hoặc kết quả từ stack local cũ. Không expose schema `private` qua Data API. File bundle không chứa tài khoản, mật khẩu hoặc answer key của đề mẫu. Thay đổi schema về sau dùng migration mới, không dùng lại bundle khởi tạo.
 
@@ -52,6 +52,8 @@ Với project đã cài 22 migration, áp dụng riêng [migration tìm kiếm](
 Với project đã cài 23 migration, áp dụng lần lượt năm migration từ `20261216090000_live_quiz.sql` đến `20261216130000_author_media.sql` sau khi được chủ dự án cho phép. Migration Live Quiz thêm `public.live_room_signals` vào publication `supabase_realtime` khi publication đã tồn tại. Kiểm tra bảng có trong publication và bản build cho phép kết nối WebSocket tới đúng project Supabase trước khi thử phòng với nhiều tài khoản. [Tài liệu Supabase Realtime](https://supabase.com/docs/guides/realtime/postgres-changes)
 
 Áp dụng tiếp `20261216140000_live_quiz_latency.sql` trước khi mở bản frontend dùng kênh Broadcast riêng tư. Kênh gửi số phiên bản trạng thái, còn RPC kiểm tra lại quyền khi tải phòng. Migration yêu cầu hàm `realtime.send` trên dự án Supabase và giữ publication cũ cho phiên frontend đang mở. [Tài liệu Supabase Broadcast](https://supabase.com/docs/guides/realtime/broadcast)
+
+Migration `20261216150000_live_quiz_opening.sql` thêm RPC mở câu đầu cho frontend mới. RPC gửi nội dung câu đã mở qua kênh riêng của từng người chơi còn quyền. Nội dung vượt 16 KiB hoặc thông báo không tới sẽ dùng luồng đọc phòng bằng RPC. Frontend cũ tiếp tục dùng RPC và kênh đổi trạng thái hiện tại.
 
 Migration media tạo bucket riêng tư `quiz-author-media` và dùng `storage.allow_only_operation(text)` để chỉ cho tải file sau khi kiểm tra quyền. Trình duyệt phát media từ URL nội bộ tạo từ dữ liệu đã tải bằng phiên đăng nhập. Kiểm tra tác giả, người làm đề và tài khoản ngoài đề bằng các phiên riêng. Trang **Tệp câu hỏi** cho tác giả xóa tệp chưa được tham chiếu. [Tài liệu chính sách Storage](https://supabase.com/docs/guides/storage/schema/helper-functions)
 
@@ -114,6 +116,6 @@ Reload ứng dụng sau khi cấp quyền. Các thay đổi role/status tiếp t
 | Email chưa xác nhận | Trạng thái xác nhận trong Authentication → Users |
 | `PROFILE_MISSING` / RPC không tồn tại | Schema đã áp trước khi tạo user chưa; không tắt profile guard |
 | `check:hosted` HTTP401/403 | Publishable key có thuộc đúng project và project đang hoạt động không |
-| Taxonomy lỗi/rỗng | 29 migration/seed, public grants/RLS và schema cache |
+| Taxonomy lỗi/rỗng | 30 migration/seed, public grants/RLS và schema cache |
 
 Nguồn: [React quickstart / Connect](https://supabase.com/docs/guides/getting-started/quickstarts/reactjs), [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [password authentication](https://supabase.com/docs/guides/auth/passwords).

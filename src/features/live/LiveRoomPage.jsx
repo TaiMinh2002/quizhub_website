@@ -12,6 +12,16 @@ import { errorMessage } from '../../lib/errors'
 import { rpc } from '../../lib/rpc'
 import { supabase } from '../../lib/supabase'
 
+function withServerClock(room) {
+  return {
+    ...room,
+    anchor: {
+      monotonicMs: performance.now(),
+      serverMs: Date.parse(room.server_now),
+    },
+  }
+}
+
 function Round({ room, mutate, busy }) {
   const [response, setResponse] = useState(null)
   const [clock, setClock] = useState(() => performance.now())
@@ -71,13 +81,8 @@ export default function LiveRoomPage() {
     queryKey,
     queryFn: async () => {
       const room = await rpc('get_live_room', { p_room_id: roomId })
-      return {
-        ...room,
-        anchor: {
-          monotonicMs: performance.now(),
-          serverMs: Date.parse(room.server_now),
-        },
-      }
+      const current = client.getQueryData(queryKey)
+      return current?.revision > room.revision ? current : withServerClock(room)
     },
     retry: false,
     refetchInterval: (query) =>
@@ -88,16 +93,76 @@ export default function LiveRoomPage() {
           : 3500,
   })
   const visible = query.isSuccess && query.data.phase !== 'finished'
+  const isHost = query.data?.is_host
   useEffect(() => {
     if (!visible || !supabase) return
     let active = true
+    let personalReady = false
+    let latestSignal = 0
+    let fallbackTimer
     const key = ['live-room', profile.id, roomId]
     const refresh = () => {
       if (active) void client.invalidateQueries({ queryKey: key })
     }
+    // The personal message is authorized and built by the database. Wait
+    // briefly for it before falling back to a normal room read.
+    const onRoomChange = ({ payload }) => {
+      const revision = payload?.revision
+      if (!active || !Number.isInteger(revision) || revision < latestSignal)
+        return
+      latestSignal = revision
+      clearTimeout(fallbackTimer)
+      const current = client.getQueryData(key)
+      if (current?.revision >= revision) return
+      if (payload.opening && personalReady && current?.phase === 'lobby') {
+        fallbackTimer = setTimeout(refresh, 1400)
+        return
+      }
+      refresh()
+    }
+    const opening = isHost
+      ? null
+      : supabase
+          .channel('live-opening:' + roomId + ':' + profile.id, {
+            config: { private: true },
+          })
+          .on('broadcast', { event: 'first_question' }, ({ payload }) => {
+            const { revision, deadline, server_now, item } = payload ?? {}
+            const current = client.getQueryData(key)
+            if (
+              !active ||
+              current?.phase !== 'lobby' ||
+              !Number.isInteger(revision) ||
+              revision <= current.revision ||
+              revision < latestSignal ||
+              !item?.content?.blocks ||
+              !Number.isFinite(Date.parse(deadline))
+            )
+              return
+            latestSignal = revision
+            clearTimeout(fallbackTimer)
+            client.setQueryData(key, {
+              ...current,
+              phase: 'question',
+              position: 1,
+              revision,
+              deadline,
+              server_now,
+              item,
+              ranking: null,
+            })
+          })
+          .subscribe((status) => {
+            if (!active) return
+            personalReady = status === 'SUBSCRIBED'
+            if (!personalReady && fallbackTimer) {
+              clearTimeout(fallbackTimer)
+              refresh()
+            }
+          })
     const channel = supabase
       .channel('live-room:v2:' + roomId, { config: { private: true } })
-      .on('broadcast', { event: 'room_changed' }, refresh)
+      .on('broadcast', { event: 'room_changed' }, onRoomChange)
       .subscribe((status) => {
         if (!active) return
         setConnectedRoom(status === 'SUBSCRIBED' ? roomId : null)
@@ -105,12 +170,19 @@ export default function LiveRoomPage() {
       })
     return () => {
       active = false
+      clearTimeout(fallbackTimer)
+      if (opening) void supabase.removeChannel(opening)
       void supabase.removeChannel(channel)
     }
-  }, [visible, client, profile.id, roomId])
+  }, [visible, isHost, client, profile.id, roomId])
   const action = useMutation({
-    mutationFn: ({ command, position, response }) =>
-      command
+    mutationFn: ({ command, position, response }) => {
+      if (command === 'next' && query.data.phase === 'lobby')
+        return rpc('open_live_first_question', {
+          p_room_id: roomId,
+          p_revision: query.data.revision,
+        })
+      return command
         ? rpc('change_live_round', {
             p_room_id: roomId,
             p_revision: query.data.revision,
@@ -120,8 +192,17 @@ export default function LiveRoomPage() {
             p_room_id: roomId,
             p_position: position,
             p_response: response,
-          }),
+          })
+    },
     onSuccess: (result, { position, response }) => {
+      if (result?.phase === 'question') {
+        client.setQueryData(queryKey, (current) =>
+          current?.revision > result.revision
+            ? current
+            : withServerClock(result),
+        )
+        return
+      }
       if (!result?.accepted) return
       client.setQueryData(queryKey, (current) =>
         current?.phase === 'question' && current.position === position
@@ -129,7 +210,9 @@ export default function LiveRoomPage() {
           : current,
       )
     },
-    onSettled: () => client.invalidateQueries({ queryKey }),
+    onSettled: (result) => {
+      if (!result?.phase) return client.invalidateQueries({ queryKey })
+    },
   })
   return (
     <section className="page-section">

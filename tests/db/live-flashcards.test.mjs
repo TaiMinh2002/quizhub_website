@@ -264,3 +264,78 @@ test('Live Quiz uses database receipt time even when execution continues past th
     await db.close()
   }
 })
+
+test('first-round snapshots target eligible members and never contain grading data', async () => {
+  const { db, identity, quiz, rpc } = await examFixture({ realtime: true })
+  try {
+    const q = await quiz({ visibility: 'private' })
+    const room = await rpc('create_live_room', [q.id, 30, randomUUID()])
+    const lobby = await rpc('get_live_room', [room])
+    const topic = 'live-opening:' + room + ':' + learner
+    for (const member of [learner, other]) {
+      await identity(member)
+      await rpc('join_live_room', [lobby.code])
+    }
+
+    await assert.rejects(
+      rpc('open_live_first_question', [room, lobby.revision]),
+      /FORBIDDEN/,
+    )
+    await identity(null, 'postgres')
+    await db.query(
+      "update public.profiles set status='suspended' where id=$1",
+      [other],
+    )
+    assert.equal(
+      (
+        await db.query(
+          "select * from realtime.messages where event='first_question'",
+        )
+      ).rows.length,
+      0,
+    )
+    await identity(author)
+    const ready = await rpc('get_live_room', [room])
+    const opened = await rpc('open_live_first_question', [room, ready.revision])
+    assert.equal(opened.phase, 'question')
+    await identity(null, 'postgres')
+    const messages = (
+      await db.query(
+        "select * from realtime.messages where event='first_question'",
+      )
+    ).rows
+    assert.equal(messages.length, 1)
+    const [message] = messages
+    assert.equal(message.topic, topic)
+    assert.equal(message.private, true)
+    assert.deepEqual(message.payload.item, opened.item)
+    assert.equal('answer_key' in message.payload.item, false)
+    assert.equal('explanation' in message.payload.item, false)
+    assert.equal(
+      'response' in message.payload.item &&
+        message.payload.item.response !== null,
+      false,
+    )
+    await db.query("select set_config('test.realtime_topic',$1,false)", [topic])
+    await identity(other)
+    assert.equal(
+      (
+        await db.query(
+          "select * from realtime.messages where event='first_question'",
+        )
+      ).rows.length,
+      0,
+    )
+    await identity(learner)
+    assert.equal(
+      (
+        await db.query(
+          "select * from realtime.messages where event='first_question'",
+        )
+      ).rows.length,
+      1,
+    )
+  } finally {
+    await db.close()
+  }
+})
