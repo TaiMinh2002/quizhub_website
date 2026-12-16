@@ -189,14 +189,11 @@ export default function LiveRoomPage() {
             p_revision: query.data.revision,
             p_action: command,
           })
-        : submitLiveAnswer(
-            {
-              p_room_id: roomId,
-              p_position: position,
-              p_response: response,
-            },
-            query.data,
-          )
+        : submitLiveAnswer({
+            p_room_id: roomId,
+            p_position: position,
+            p_response: response,
+          })
     },
     onSuccess: (result, { position, response }) => {
       if (result?.phase === 'question') {
