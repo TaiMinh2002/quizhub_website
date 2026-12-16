@@ -221,3 +221,46 @@ test('Flashcards are private and review retries do not defer the next review twi
     await db.close()
   }
 })
+
+test('Live Quiz uses database receipt time even when execution continues past the deadline', async () => {
+  const { db, identity, quiz, rpc } = await examFixture()
+  try {
+    const q = await quiz()
+    const room = await rpc('create_live_room', [q.id, 30, randomUUID()])
+    const lobby = await rpc('get_live_room', [room])
+    await identity(learner)
+    await rpc('join_live_room', [lobby.code])
+    await identity(other)
+    await rpc('join_live_room', [lobby.code])
+    await identity(author)
+    const ready = await rpc('get_live_room', [room])
+    await rpc('change_live_round', [room, ready.revision, 'next'])
+
+    await identity(null, 'postgres')
+    await db.exec(`
+      create function pg_temp.answer_after_wait(p_room uuid, p_actor uuid, p_response jsonb)
+      returns jsonb language plpgsql as $$
+      declare v_deadline timestamptz:=statement_timestamp()+interval '30 milliseconds';
+      begin
+        update private.live_rooms set deadline=v_deadline where id=p_room;
+        perform set_config('request.jwt.claim.sub',p_actor::text,true);
+        perform pg_sleep(0.06);
+        if clock_timestamp()<=v_deadline then raise exception 'test did not cross deadline'; end if;
+        return public.answer_live_question(p_room,1,p_response);
+      end; $$;
+    `)
+    const answer = { option_ids: q.questions[0].answer_key.option_ids }
+    const accepted = await db.query(
+      'select pg_temp.answer_after_wait($1,$2,$3) as result',
+      [room, learner, answer],
+    )
+    assert.deepEqual(accepted.rows[0].result, { position: 1, accepted: true })
+    await identity(other)
+    await assert.rejects(
+      rpc('answer_live_question', [room, 1, answer]),
+      /LIVE_ROUND_CLOSED/,
+    )
+  } finally {
+    await db.close()
+  }
+})

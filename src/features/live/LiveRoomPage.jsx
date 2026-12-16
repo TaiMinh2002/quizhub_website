@@ -40,7 +40,7 @@ function Round({ room, mutate, busy }) {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            mutate({ response })
+            mutate({ response, position: room.position })
           }}
         >
           <AnswerInput
@@ -96,17 +96,8 @@ export default function LiveRoomPage() {
       if (active) void client.invalidateQueries({ queryKey: key })
     }
     const channel = supabase
-      .channel('live-room:' + roomId)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'live_room_signals',
-          filter: 'room_id=eq.' + roomId,
-        },
-        refresh,
-      )
+      .channel('live-room:v2:' + roomId, { config: { private: true } })
+      .on('broadcast', { event: 'room_changed' }, refresh)
       .subscribe((status) => {
         if (!active) return
         setConnectedRoom(status === 'SUBSCRIBED' ? roomId : null)
@@ -118,7 +109,7 @@ export default function LiveRoomPage() {
     }
   }, [visible, client, profile.id, roomId])
   const action = useMutation({
-    mutationFn: ({ command, response }) =>
+    mutationFn: ({ command, position, response }) =>
       command
         ? rpc('change_live_round', {
             p_room_id: roomId,
@@ -127,9 +118,17 @@ export default function LiveRoomPage() {
           })
         : rpc('answer_live_question', {
             p_room_id: roomId,
-            p_position: query.data.position,
+            p_position: position,
             p_response: response,
           }),
+    onSuccess: (result, { position, response }) => {
+      if (!result?.accepted) return
+      client.setQueryData(queryKey, (current) =>
+        current?.phase === 'question' && current.position === position
+          ? { ...current, item: { ...current.item, response } }
+          : current,
+      )
+    },
     onSettled: () => client.invalidateQueries({ queryKey }),
   })
   return (

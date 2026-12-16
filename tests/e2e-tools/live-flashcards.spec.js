@@ -61,7 +61,7 @@ test('join Live Quiz, submit only the current round and refresh after a Realtime
     ws.onMessage((message) => {
       const payload = JSON.parse(message)
       const isArray = Array.isArray(payload)
-      const [channelJoinRef, ref, topic, event] = isArray
+      const [channelJoinRef, ref, topic, event, body] = isArray
         ? payload
         : [
             payload.join_ref,
@@ -72,17 +72,8 @@ test('join Live Quiz, submit only the current round and refresh after a Realtime
           ]
       if (event === 'phx_join') {
         joinRef = channelJoinRef
-        subscription = {
-          schema: 'public',
-          table: 'live_room_signals',
-          event: 'UPDATE',
-          filter: 'room_id=eq.' + roomId,
-          id: 101,
-        }
-        const data = {
-          status: 'ok',
-          response: { postgres_changes: [subscription] },
-        }
+        subscription = { topic, config: body.config }
+        const data = { status: 'ok', response: {} }
         socket.send(
           JSON.stringify(
             isArray
@@ -146,24 +137,19 @@ test('join Live Quiz, submit only the current round and refresh after a Realtime
   expect(answer).toEqual({ value: true })
   await expect.poll(() => Boolean(subscription)).toBe(true)
   phase = 'finished'
+  expect(subscription.config.private).toBe(true)
   const update = {
-    ids: [101],
-    data: {
-      schema: 'public',
-      table: 'live_room_signals',
-      type: 'UPDATE',
-      record: { room_id: roomId, revision: 4 },
-      old_record: { room_id: roomId },
-      columns: [],
-      errors: null,
-    },
+    type: 'broadcast',
+    event: 'room_changed',
+    payload: { revision: 4 },
   }
-  const topic = 'realtime:live-room:' + roomId
+  const topic = 'realtime:live-room:v2:' + roomId
+  expect(subscription.topic).toBe(topic)
   socket.send(
     JSON.stringify(
       joinRef
-        ? [joinRef, null, topic, 'postgres_changes', update]
-        : { topic, event: 'postgres_changes', payload: update },
+        ? [joinRef, null, topic, 'broadcast', update]
+        : { topic, event: 'broadcast', payload: update },
     ),
   )
   await expect(
