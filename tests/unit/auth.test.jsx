@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto'
 import { StrictMode } from 'react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act, fireEvent } from '@testing-library/react'
@@ -14,6 +15,7 @@ import { safeReturnTo } from '../../src/features/auth/redirect'
 import CallbackPage from '../../src/features/auth/CallbackPage'
 import LoginPage from '../../src/features/auth/LoginPage'
 import RegisterPage from '../../src/features/auth/RegisterPage'
+import { examPending, pendingEpoch } from '../../src/lib/examPending'
 vi.mock('../../src/lib/env', () => ({ env: { configured: true } }))
 const mocks = vi.hoisted(() => ({
   callback: null,
@@ -156,6 +158,57 @@ it('clears cache on account changes, ignores late profiles and clears on logout'
   fireEvent.click(screen.getByText('Logout'))
   await screen.findByText('No profile')
   expect(client.getQueryData(['private', 'B'])).toBeUndefined()
+})
+it('retains pending answers through a failed refresh for the same user, but clears them on logout or account switch', async () => {
+  const client = new QueryClient()
+  const user = { user: { id: 'draft-owner' } }
+  const other = { user: { id: 'different-account' } }
+  const attemptId = 'attempt-with-pending-answers'
+  const record = {
+    key: [user.user.id, attemptId, 'tab'],
+    userId: user.user.id,
+    attemptId,
+    changes: [{ response: { text: 'pending' } }],
+  }
+  const saved = () => examPending.load(user.user.id, attemptId)
+  const put = () => examPending.put(record, pendingEpoch(user.user.id))
+  mocks.rpc.mockResolvedValue({
+    data: { display_name: 'Signed in', status: 'active' },
+    error: null,
+  })
+  mocks.signOut.mockImplementation(async () => {
+    mocks.callback('SIGNED_OUT', null)
+    return { error: null }
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>
+    </QueryClientProvider>,
+  )
+  act(() => mocks.callback('SIGNED_IN', user))
+  await screen.findByText('Signed in')
+  await put()
+  const epoch = pendingEpoch(user.user.id)
+  act(() => mocks.callback('SIGNED_OUT', null))
+  await screen.findByText('No profile')
+  await examPending.put({ ...record, changes: [] }, epoch)
+  expect(await saved()).toEqual([record])
+  act(() => mocks.callback('SIGNED_IN', user))
+  await screen.findByText('Signed in')
+  expect(await saved()).toEqual([record])
+
+  fireEvent.click(screen.getByText('Logout'))
+  await waitFor(async () => expect(await saved()).toEqual([]))
+
+  act(() => mocks.callback('SIGNED_IN', user))
+  await screen.findByText('Signed in')
+  await put()
+  act(() => mocks.callback('SIGNED_OUT', null))
+  await screen.findByText('No profile')
+  act(() => mocks.callback('SIGNED_IN', other))
+  await waitFor(async () => expect(await saved()).toEqual([]))
 })
 it('exchanges callback code only once in StrictMode and restores a safe route', async () => {
   window.history.replaceState(

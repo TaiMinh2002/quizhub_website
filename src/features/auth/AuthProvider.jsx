@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { AuthContext } from './authContext'
-import { clearExamUser } from '../../lib/examPending'
+import {
+  clearExamUser,
+  clearOtherExamUsers,
+  invalidateExamUser,
+} from '../../lib/examPending'
 import { safeReturnTo } from './redirect'
 
 function clearSessionCache(client) {
@@ -63,11 +67,16 @@ export function AuthProvider({ children }) {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!alive) return
       const version = ++generation.current
-      const identityChanged =
-        currentSession.current?.user.id !== session?.user.id
       const previousUser = currentSession.current?.user.id
-      if (identityChanged && previousUser)
-        void clearExamUser(previousUser).catch(() => {})
+      const nextUser = session?.user.id
+      const identityChanged = previousUser !== nextUser
+      if (identityChanged) {
+        // An SDK sign-out after a failed token refresh still allows this user to recover drafts.
+        if (previousUser && nextUser)
+          void clearExamUser(previousUser).catch(() => {})
+        else if (previousUser) invalidateExamUser(previousUser)
+        if (nextUser) void clearOtherExamUsers(nextUser).catch(() => {})
+      }
       currentSession.current = session
       // Clear private data immediately on identity changes, not token refreshes.
       if (identityChanged || _event === 'SIGNED_OUT')
@@ -117,14 +126,17 @@ export function AuthProvider({ children }) {
     if (error) throw error
   }
   async function signOut() {
+    const previousUser = currentSession.current?.user.id
     const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) throw error
     generation.current++
-    const previousUser = currentSession.current?.user.id
-    if (previousUser) void clearExamUser(previousUser).catch(() => {})
+    const draftCleanup = previousUser
+      ? clearExamUser(previousUser).catch(() => {})
+      : undefined
     currentSession.current = null
     clearSessionCache(queryClient)
     setState({ session: null, profile: null, loading: false, error: null })
+    await draftCleanup
   }
   async function signUp(displayName, email, password, returnTo) {
     if (!supabase) throw new Error('CONFIG_REQUIRED')

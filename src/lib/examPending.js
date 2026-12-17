@@ -2,6 +2,9 @@
 const epochs = new Map()
 let databasePromise
 export const pendingEpoch = (userId) => epochs.get(userId) || 0
+export function invalidateExamUser(userId) {
+  epochs.set(userId, pendingEpoch(userId) + 1)
+}
 function database() {
   if (!databasePromise)
     databasePromise = new Promise((resolve, reject) => {
@@ -77,7 +80,7 @@ export const examPending = {
     }),
 }
 export async function clearExamUser(userId) {
-  epochs.set(userId, pendingEpoch(userId) + 1)
+  invalidateExamUser(userId)
   try {
     for (const key of Object.keys(sessionStorage))
       if (key.startsWith(`quizhub-start:${userId}:`))
@@ -93,6 +96,18 @@ export async function clearExamUser(userId) {
         cursor.delete()
         cursor.continue()
       }
+    }
+  })
+}
+
+export function clearOtherExamUsers(userId) {
+  return transaction('readwrite', (store) => {
+    const request = store.openCursor()
+    request.onsuccess = () => {
+      const cursor = request.result
+      if (!cursor) return
+      if (cursor.value.userId !== userId) cursor.delete()
+      cursor.continue()
     }
   })
 }
