@@ -61,6 +61,8 @@ Migration `20261216160000_live_answer_receipt.sql` thêm RPC xác minh biên nh�
 
 Migration `20261216180000_live_quiz_ranking_delivery.sql` thêm RPC công bố bảng xếp hạng từ điểm đã lưu. Frontend mới nhận bảng qua kênh riêng sẵn có của từng người chơi. Nếu thông báo riêng không tới, giao diện đọc lại phòng bằng RPC. Frontend cũ vẫn dùng đường đọc hiện tại.
 
+Để đo thời gian nhận đáp án ở preview, đặt `QUIZHUB_LIVE_ANSWER_TIMING=1` cho môi trường Preview của Cloudflare Pages. Log `live_answer_timing` ghi mốc Worker bắt đầu, nhận hết nội dung, ký xong và gọi Supabase theo cùng mã đối chiếu. Yêu cầu kèm UUID hợp lệ trong `X-QuizHub-Trace` nhận lại các mốc của chính yêu cầu trong response headers để đối chiếu khi log được lấy mẫu. Log không chứa nội dung đáp án, token hoặc chữ ký. Các mốc quan sát qua đồng hồ Workers có thể trùng nhau khi không có sự kiện I/O. [Đồng hồ Cloudflare Workers](https://developers.cloudflare.com/workers/runtime-apis/performance/)
+
 Migration media tạo bucket riêng tư `quiz-author-media` và dùng `storage.allow_only_operation(text)` để chỉ cho tải file sau khi kiểm tra quyền. Trình duyệt phát media từ URL nội bộ tạo từ dữ liệu đã tải bằng phiên đăng nhập. Kiểm tra tác giả, người làm đề và tài khoản ngoài đề bằng các phiên riêng. Trang **Tệp câu hỏi** cho tác giả xóa tệp chưa được tham chiếu. [Tài liệu chính sách Storage](https://supabase.com/docs/guides/storage/schema/helper-functions)
 
 ## 3. Bật tự đăng ký và đăng nhập email
