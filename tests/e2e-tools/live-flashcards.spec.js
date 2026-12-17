@@ -163,12 +163,22 @@ test('join Live Quiz, submit only the current round and refresh after a Realtime
   await page.getByRole('button', { name: 'Gửi trả lời' }).click()
   await expect(page.getByText('Đã nhận câu trả lời.')).toBeVisible()
   expect(answer).toEqual({ value: true })
+  await expect.poll(() => reads).toBeGreaterThan(readsBeforeOpening)
+  const readsBeforeRanking = reads
   phase = 'finished'
-  send(roomTopic, 'room_changed', { revision: 5 })
+  send(roomTopic, 'room_changed', { revision: 5, ranking: true })
+  send(personalTopic, 'round_ranking', {
+    phase,
+    position: 1,
+    revision: 5,
+    ranking: [{ name: 'Người chơi', score: 1 }],
+    you_index: 0,
+  })
   await expect(
     page.getByRole('heading', { name: 'Kết quả cuối cùng' }),
   ).toBeVisible()
   await expect(page.getByText('Người chơi (bạn) · 1 điểm')).toBeVisible()
+  expect(reads).toBe(readsBeforeRanking)
 })
 
 test('create and review a flashcard, hiding the back until it is flipped', async ({

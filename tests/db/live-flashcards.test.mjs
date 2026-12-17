@@ -423,3 +423,103 @@ test('a relay receipt preserves the deadline and binds the answer to the authent
     await db.close()
   }
 })
+
+test('published ranking uses stored scores and goes only to eligible members', async () => {
+  const { db, identity, quiz, rpc } = await examFixture({ realtime: true })
+  try {
+    const suspended = randomUUID()
+    await db.query('insert into auth.users(id) values($1)', [suspended])
+    const q = await quiz()
+    const room = await rpc('create_live_room', [q.id, 30, randomUUID()])
+    const lobby = await rpc('get_live_room', [room])
+    for (const member of [learner, other, suspended]) {
+      await identity(member)
+      await rpc('join_live_room', [lobby.code])
+    }
+    await identity(author)
+    const ready = await rpc('get_live_room', [room])
+    const first = await rpc('open_live_first_question', [room, ready.revision])
+    await identity(learner)
+    await rpc('answer_live_question', [
+      room,
+      1,
+      { option_ids: q.questions[0].answer_key.option_ids },
+    ])
+    await assert.rejects(
+      rpc('publish_live_ranking', [room, first.revision, 'close']),
+      /FORBIDDEN/,
+    )
+    await identity(null, 'postgres')
+    await db.query(
+      "update public.profiles set status='suspended' where id=$1",
+      [suspended],
+    )
+    await identity(author)
+    const ranking = await rpc('publish_live_ranking', [
+      room,
+      first.revision,
+      'close',
+    ])
+    assert.equal(ranking.phase, 'between')
+    assert.deepEqual(
+      ranking.ranking.map((x) => x.score),
+      [2, 0],
+    )
+    assert.equal(ranking.you_index, null)
+    await identity(null, 'postgres')
+    const messages = (
+      await db.query(
+        "select * from realtime.messages where event='round_ranking'",
+      )
+    ).rows
+    assert.equal(messages.length, 2)
+    const self = messages.find(
+      (row) => row.topic === 'live-opening:' + room + ':' + learner,
+    )
+    assert.equal(self.private, true)
+    assert.equal(self.payload.you_index, 0)
+    assert.deepEqual(self.payload.ranking, ranking.ranking)
+    assert.deepEqual(Object.keys(self.payload.ranking[0]).sort(), [
+      'name',
+      'score',
+    ])
+    assert.equal(
+      messages.some((row) => row.topic.endsWith(':' + suspended)),
+      false,
+    )
+    await db.query("select set_config('test.realtime_topic',$1,false)", [
+      self.topic,
+    ])
+    await identity(other)
+    assert.equal(
+      (
+        await db.query(
+          "select * from realtime.messages where event='round_ranking'",
+        )
+      ).rows.length,
+      0,
+    )
+    await identity(learner)
+    assert.equal(
+      (
+        await db.query(
+          "select * from realtime.messages where event='round_ranking'",
+        )
+      ).rows.length,
+      1,
+    )
+    const fallback = await rpc('get_live_room', [room])
+    assert.deepEqual(
+      fallback.ranking,
+      ranking.ranking.map((row, index) => ({ ...row, you: index === 0 })),
+    )
+    await identity(author)
+    assert.equal(
+      (await rpc('publish_live_ranking', [room, ranking.revision, 'finish']))
+        .phase,
+      'finished',
+    )
+  } finally {
+    await db.close()
+  }
+})

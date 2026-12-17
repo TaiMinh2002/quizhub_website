@@ -23,6 +23,23 @@ function withServerClock(room) {
   }
 }
 
+function withRanking(room, snapshot) {
+  return {
+    ...room,
+    phase: snapshot.phase,
+    position: snapshot.position,
+    revision: snapshot.revision,
+    server_now: snapshot.server_now,
+    deadline: null,
+    code: null,
+    item: null,
+    ranking: snapshot.ranking.map((row, index) => ({
+      ...row,
+      you: index === snapshot.you_index,
+    })),
+  }
+}
+
 function Round({ room, mutate, busy }) {
   const [response, setResponse] = useState(null)
   const [clock, setClock] = useState(() => performance.now())
@@ -115,13 +132,16 @@ export default function LiveRoomPage() {
       clearTimeout(fallbackTimer)
       const current = client.getQueryData(key)
       if (current?.revision >= revision) return
-      if (payload.opening && personalReady && current?.phase === 'lobby') {
+      if (
+        personalReady &&
+        (payload.ranking || (payload.opening && current?.phase === 'lobby'))
+      ) {
         fallbackTimer = setTimeout(refresh, 1400)
         return
       }
       refresh()
     }
-    const opening = isHost
+    const personal = isHost
       ? null
       : supabase
           .channel('live-opening:' + roomId + ':' + profile.id, {
@@ -153,6 +173,23 @@ export default function LiveRoomPage() {
               ranking: null,
             })
           })
+          .on('broadcast', { event: 'round_ranking' }, ({ payload }) => {
+            const { revision, phase, ranking } = payload ?? {}
+            const current = client.getQueryData(key)
+            if (
+              !active ||
+              !current ||
+              !Number.isInteger(revision) ||
+              revision <= current.revision ||
+              revision < latestSignal ||
+              !['between', 'finished'].includes(phase) ||
+              !Array.isArray(ranking)
+            )
+              return
+            latestSignal = revision
+            clearTimeout(fallbackTimer)
+            client.setQueryData(key, withRanking(current, payload))
+          })
           .subscribe((status) => {
             if (!active) return
             personalReady = status === 'SUBSCRIBED'
@@ -172,7 +209,7 @@ export default function LiveRoomPage() {
     return () => {
       active = false
       clearTimeout(fallbackTimer)
-      if (opening) void supabase.removeChannel(opening)
+      if (personal) void supabase.removeChannel(personal)
       void supabase.removeChannel(channel)
     }
   }, [visible, isHost, client, profile.id, roomId])
@@ -182,6 +219,12 @@ export default function LiveRoomPage() {
         return rpc('open_live_first_question', {
           p_room_id: roomId,
           p_revision: query.data.revision,
+        })
+      if (command === 'close' || command === 'finish')
+        return rpc('publish_live_ranking', {
+          p_room_id: roomId,
+          p_revision: query.data.revision,
+          p_action: command,
         })
       return command
         ? rpc('change_live_round', {
@@ -196,6 +239,14 @@ export default function LiveRoomPage() {
           })
     },
     onSuccess: (result, { position, response }) => {
+      if (result?.phase === 'between' || result?.phase === 'finished') {
+        client.setQueryData(queryKey, (current) =>
+          !current || current.revision > result.revision
+            ? current
+            : withRanking(current, result),
+        )
+        return
+      }
       if (result?.phase === 'question') {
         client.setQueryData(queryKey, (current) =>
           current?.revision > result.revision

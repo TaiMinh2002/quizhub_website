@@ -4,7 +4,7 @@ const files = (await readdir(directory))
   .filter((file) => file.endsWith('.sql'))
   .sort()
 if (
-  files.length !== 32 ||
+  files.length !== 33 ||
   files[7] !== '20261214080000_study_paths.sql' ||
   files[8] !== '20261215090000_sample_library.sql' ||
   files[9] !== '20261215100000_audio_practice.sql' ||
@@ -29,7 +29,8 @@ if (
   files[28] !== '20261216140000_live_quiz_latency.sql' ||
   files[29] !== '20261216150000_live_quiz_opening.sql' ||
   files[30] !== '20261216160000_live_answer_receipt.sql' ||
-  files[31] !== '20261216170000_live_receipt_transport_window.sql'
+  files[31] !== '20261216170000_live_receipt_transport_window.sql' ||
+  files[32] !== '20261216180000_live_quiz_ranking_delivery.sql'
 )
   throw new Error(
     'Review the migration inventory before generating the initial hosted schema.',
