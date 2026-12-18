@@ -424,6 +424,172 @@ test('a relay receipt preserves the deadline and binds the answer to the authent
   }
 })
 
+test('closing at the deadline keeps timely receipts and publishes the ranking once settled', async () => {
+  const { db, identity, quiz, rpc } = await examFixture({
+    receipt: true,
+    realtime: true,
+  })
+  try {
+    const q = await quiz()
+    const room = await rpc('create_live_room', [q.id, 30, randomUUID()])
+    const { code } = await rpc('get_live_room', [room])
+    for (const member of [learner, other]) {
+      await identity(member)
+      await rpc('join_live_room', [code])
+    }
+    await identity(author)
+    const lobby = await rpc('get_live_room', [room])
+    const round = await rpc('open_live_first_question', [room, lobby.revision])
+
+    const key = 'local-test-secret'
+    await identity(null, 'postgres')
+    await db.query('insert into vault.decrypted_secrets values($1,$2)', [
+      'quizhub_live_answer_receipt',
+      key,
+    ])
+    const { cutoff } = (
+      await db.query(
+        `
+      update private.live_rooms set
+        deadline=date_trunc('milliseconds', clock_timestamp()-interval '2 seconds'),
+        round_opened_at=clock_timestamp()-interval '5 seconds'
+      where id=$1 returning (extract(epoch from deadline)*1000)::bigint as cutoff
+    `,
+        [room],
+      )
+    ).rows[0]
+
+    const response = { option_ids: q.questions[0].answer_key.option_ids }
+    function submit(member, position, answer, ms) {
+      const body = JSON.stringify({
+        p_room_id: room,
+        p_position: position,
+        p_response: answer,
+      })
+      const signature = createHmac('sha256', key)
+        .update(['quizhub-live-v1', ms, member, body].join('\n'))
+        .digest('hex')
+      return rpc('answer_live_question_with_receipt', [body, ms, signature])
+    }
+    await identity(author)
+    const pending = await rpc('publish_live_ranking', [
+      room,
+      round.revision,
+      'close',
+    ])
+    assert.equal(pending.phase, 'settling')
+    assert.equal(pending.ranking, null)
+    assert.equal(Date.parse(pending.settles_at), Number(cutoff) + 10000)
+    await assert.rejects(
+      rpc('change_live_round', [room, pending.revision, 'next']),
+      /LIVE_RANKING_PENDING/,
+    )
+
+    await identity(learner)
+    const before = Number(cutoff) - 300
+    assert.deepEqual(await submit(learner, 1, response, before), {
+      position: 1,
+      accepted: true,
+    })
+    assert.deepEqual(await submit(learner, 1, response, before), {
+      position: 1,
+      accepted: true,
+    })
+    const waiting = await rpc('get_live_room', [room])
+    assert.equal(waiting.phase, 'settling')
+    assert.equal(waiting.ranking, null)
+    assert.equal(waiting.item, null)
+    await identity(other)
+    await assert.rejects(
+      submit(other, 1, response, Number(cutoff)),
+      /LIVE_ROUND_CLOSED/,
+    )
+    await assert.rejects(
+      rpc('answer_live_question', [room, 1, response]),
+      /LIVE_ROUND_CLOSED/,
+    )
+
+    await identity(null, 'postgres')
+    const settlementSignal = (
+      await db.query(`
+      select payload from realtime.messages
+      where event='room_changed' and payload->>'phase'='settling'
+    `)
+    ).rows[0].payload
+    assert.deepEqual(Object.keys(settlementSignal).sort(), [
+      'phase',
+      'position',
+      'revision',
+      'server_now',
+      'settles_at',
+    ])
+    assert.equal(settlementSignal.revision, pending.revision)
+    await db.query(
+      "update private.live_rooms set ranking_ready_at=clock_timestamp()-interval '1 ms' where id=$1",
+      [room],
+    )
+    await identity(learner)
+    const settled = await rpc('get_live_room', [room])
+    assert.equal(settled.phase, 'between')
+    assert.equal(settled.revision, pending.revision + 1)
+    assert.deepEqual(
+      settled.ranking.map(({ score, you }) => [score, you]),
+      [
+        [2, true],
+        [0, false],
+      ],
+    )
+    assert.equal(
+      (await rpc('get_live_room', [room])).revision,
+      settled.revision,
+    )
+    await identity(other)
+    await assert.rejects(
+      submit(other, 1, response, before),
+      /LIVE_ROUND_CLOSED/,
+    )
+
+    // Ending an open room early uses the host's cutoff, even when the original deadline is later.
+    await identity(author)
+    await rpc('change_live_round', [room, settled.revision, 'next'])
+    const second = await rpc('get_live_room', [room])
+    const finishing = await rpc('publish_live_ranking', [
+      room,
+      second.revision,
+      'finish',
+    ])
+    assert.equal(finishing.phase, 'settling')
+    await identity(null, 'postgres')
+    const earlyCutoff = Number(
+      (
+        await db.query(
+          'select ceil(extract(epoch from round_closed_at)*1000)::bigint as cutoff from private.live_rooms where id=$1',
+          [room],
+        )
+      ).rows[0].cutoff,
+    )
+    assert.ok(earlyCutoff < Date.parse(second.deadline))
+    await identity(other)
+    const secondAnswer = { option_ids: q.questions[1].answer_key.option_ids }
+    await assert.rejects(
+      submit(other, 2, secondAnswer, earlyCutoff),
+      /LIVE_ROUND_CLOSED/,
+    )
+    await identity(null, 'postgres')
+    const broadcasts = (
+      await db.query(
+        "select payload from realtime.messages where event='round_ranking'",
+      )
+    ).rows
+    assert.equal(broadcasts.length, 2)
+    assert.ok(
+      broadcasts.every(({ payload }) => payload.revision === settled.revision),
+    )
+  } finally {
+    await db.close()
+  }
+})
+
 test('published ranking uses stored scores and goes only to eligible members', async () => {
   const { db, identity, quiz, rpc } = await examFixture({ realtime: true })
   try {
@@ -455,17 +621,34 @@ test('published ranking uses stored scores and goes only to eligible members', a
       [suspended],
     )
     await identity(author)
-    const ranking = await rpc('publish_live_ranking', [
+    const pending = await rpc('publish_live_ranking', [
       room,
       first.revision,
       'close',
     ])
+    assert.equal(pending.phase, 'settling')
+    assert.equal(pending.ranking, null)
+    await identity(null, 'postgres')
+    assert.equal(
+      (
+        await db.query(
+          "select * from realtime.messages where event='round_ranking'",
+        )
+      ).rows.length,
+      0,
+    )
+    await db.query(
+      "update private.live_rooms set ranking_ready_at=clock_timestamp()-interval '1 ms' where id=$1",
+      [room],
+    )
+    await identity(author)
+    const ranking = await rpc('get_live_room', [room])
     assert.equal(ranking.phase, 'between')
     assert.deepEqual(
       ranking.ranking.map((x) => x.score),
       [2, 0],
     )
-    assert.equal(ranking.you_index, null)
+    assert.ok(ranking.ranking.every((row) => !row.you))
     await identity(null, 'postgres')
     const messages = (
       await db.query(
@@ -478,7 +661,10 @@ test('published ranking uses stored scores and goes only to eligible members', a
     )
     assert.equal(self.private, true)
     assert.equal(self.payload.you_index, 0)
-    assert.deepEqual(self.payload.ranking, ranking.ranking)
+    assert.deepEqual(
+      self.payload.ranking,
+      ranking.ranking.map(({ name, score }) => ({ name, score })),
+    )
     assert.deepEqual(Object.keys(self.payload.ranking[0]).sort(), [
       'name',
       'score',

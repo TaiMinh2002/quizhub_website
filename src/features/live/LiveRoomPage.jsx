@@ -23,21 +23,23 @@ function withServerClock(room) {
   }
 }
 
-function withRanking(room, snapshot) {
-  return {
+function withClosedRound(room, snapshot) {
+  return withServerClock({
     ...room,
     phase: snapshot.phase,
     position: snapshot.position,
     revision: snapshot.revision,
     server_now: snapshot.server_now,
+    settles_at: snapshot.settles_at ?? null,
     deadline: null,
     code: null,
     item: null,
-    ranking: snapshot.ranking.map((row, index) => ({
-      ...row,
-      you: index === snapshot.you_index,
-    })),
-  }
+    ranking:
+      snapshot.ranking?.map((row, index) => ({
+        ...row,
+        you: index === snapshot.you_index,
+      })) ?? null,
+  })
 }
 
 function Round({ room, mutate, busy }) {
@@ -100,15 +102,30 @@ export default function LiveRoomPage() {
     queryFn: async () => {
       const room = await rpc('get_live_room', { p_room_id: roomId })
       const current = client.getQueryData(queryKey)
-      return current?.revision > room.revision ? current : withServerClock(room)
+      if (current?.revision > room.revision) return current
+      // A room read started before the answer committed may arrive after its confirmation.
+      if (
+        current?.revision === room.revision &&
+        current.item?.response != null &&
+        room.item &&
+        room.item.response == null
+      )
+        room.item = { ...room.item, response: current.item.response }
+      return withServerClock(room)
     },
     retry: false,
-    refetchInterval: (query) =>
-      query.state.error || query.state.data?.phase === 'finished'
-        ? false
-        : connectedRoom === roomId
-          ? 15000
-          : 3500,
+    refetchInterval: ({ state }) => {
+      const room = state.data
+      if (room?.phase === 'settling') {
+        const serverNow =
+          room.anchor.serverMs + performance.now() - room.anchor.monotonicMs
+        const delay = Date.parse(room.settles_at) - serverNow
+        // Let the host poll first. Other viewers can fall back if Broadcast is missed.
+        return Math.max(500, delay + (room.is_host ? 50 : 950))
+      }
+      if (state.error || room?.phase === 'finished') return false
+      return connectedRoom === roomId ? 15000 : 3500
+    },
   })
   const visible = query.isSuccess && query.data.phase !== 'finished'
   const isHost = query.data?.is_host
@@ -132,6 +149,19 @@ export default function LiveRoomPage() {
       clearTimeout(fallbackTimer)
       const current = client.getQueryData(key)
       if (current?.revision >= revision) return
+      if (
+        current &&
+        payload.phase === 'settling' &&
+        Number.isInteger(payload.position) &&
+        Number.isFinite(Date.parse(payload.server_now)) &&
+        Number.isFinite(Date.parse(payload.settles_at))
+      ) {
+        client.setQueryData(
+          key,
+          withClosedRound(current, { ...payload, ranking: null }),
+        )
+        return
+      }
       if (
         personalReady &&
         (payload.ranking || (payload.opening && current?.phase === 'lobby'))
@@ -162,16 +192,19 @@ export default function LiveRoomPage() {
               return
             latestSignal = revision
             clearTimeout(fallbackTimer)
-            client.setQueryData(key, {
-              ...current,
-              phase: 'question',
-              position: 1,
-              revision,
-              deadline,
-              server_now,
-              item,
-              ranking: null,
-            })
+            client.setQueryData(
+              key,
+              withServerClock({
+                ...current,
+                phase: 'question',
+                position: 1,
+                revision,
+                deadline,
+                server_now,
+                item,
+                ranking: null,
+              }),
+            )
           })
           .on('broadcast', { event: 'round_ranking' }, ({ payload }) => {
             const { revision, phase, ranking } = payload ?? {}
@@ -188,7 +221,7 @@ export default function LiveRoomPage() {
               return
             latestSignal = revision
             clearTimeout(fallbackTimer)
-            client.setQueryData(key, withRanking(current, payload))
+            client.setQueryData(key, withClosedRound(current, payload))
           })
           .subscribe((status) => {
             if (!active) return
@@ -239,11 +272,11 @@ export default function LiveRoomPage() {
           })
     },
     onSuccess: (result, { position, response }) => {
-      if (result?.phase === 'between' || result?.phase === 'finished') {
+      if (['settling', 'between', 'finished'].includes(result?.phase)) {
         client.setQueryData(queryKey, (current) =>
           !current || current.revision > result.revision
             ? current
-            : withRanking(current, result),
+            : withClosedRound(current, result),
         )
         return
       }
@@ -263,7 +296,8 @@ export default function LiveRoomPage() {
       )
     },
     onSettled: (result) => {
-      if (!result?.phase) return client.invalidateQueries({ queryKey })
+      if (!result?.phase && !result?.accepted)
+        return client.invalidateQueries({ queryKey })
     },
   })
   return (
@@ -292,6 +326,12 @@ export default function LiveRoomPage() {
                 mutate={action.mutate}
               />
             )}
+            {room.phase === 'settling' && (
+              <p className="study-panel" role="status">
+                Đang xử lý các đáp án gửi đúng hạn. Bảng xếp hạng sẽ tự hiện sau
+                khi chốt điểm.
+              </p>
+            )}
             {room.ranking && (
               <section aria-label="Bảng xếp hạng">
                 <h2>
@@ -309,7 +349,7 @@ export default function LiveRoomPage() {
                 </ol>
               </section>
             )}
-            {room.is_host && room.phase !== 'finished' && (
+            {room.is_host && !['settling', 'finished'].includes(room.phase) && (
               <div className="hero-actions">
                 {room.phase === 'question' ? (
                   <Button
@@ -348,7 +388,8 @@ export default function LiveRoomPage() {
           action.mutate({ command: 'finish' })
         }}
       >
-        Phòng sẽ dừng nhận câu trả lời và công bố kết quả hiện có.
+        Phòng sẽ đóng câu đang mở và công bố kết quả sau khi xử lý các đáp án
+        gửi đúng hạn.
       </ConfirmDialog>
     </section>
   )

@@ -18,14 +18,14 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_KEY
 
 ## 2. Cài schema trước khi tạo user
 
-**Project trống chỉ có URL/key chưa đủ:** QuizHub cần 33 migration, trigger tạo profile, RPC và taxonomy seed.
+**Project trống chỉ có URL/key chưa đủ:** QuizHub cần 35 migration, trigger tạo profile, RPC và taxonomy seed.
 
 ```bash
 npm ci
 npm run db:bundle
 ```
 
-Lệnh tạo hai tệp SQL trên máy, không kết nối cơ sở dữ liệu. Dùng `artifacts/hosted-bootstrap.sql` cho dự án trống. Trong **SQL Editor** của đúng project hosted được cho phép, mở query mới, dán nội dung file, review rồi Run **một lần**. File có 33 migration theo thứ tự + seed trong một transaction, từ chối khi đã có `public.profiles` hoặc Auth users. Nếu project đã có dữ liệu/user hoặc schema chạy dở, dừng để rà soát, không reset/xóa dữ liệu hoặc chạy bundle lặp lại. Nếu báo lỗi, lưu thông báo lỗi và kiểm tra transaction rollback trước khi thử lại.
+Lệnh tạo hai tệp SQL trên máy, không kết nối cơ sở dữ liệu. Dùng `artifacts/hosted-bootstrap.sql` cho dự án trống. Trong **SQL Editor** của đúng project hosted được cho phép, mở query mới, dán nội dung file, review rồi Run **một lần**. File có 35 migration theo thứ tự + seed trong một transaction, từ chối khi đã có `public.profiles` hoặc Auth users. Nếu project đã có dữ liệu/user hoặc schema chạy dở, dừng để rà soát, không reset/xóa dữ liệu hoặc chạy bundle lặp lại. Nếu báo lỗi, lưu thông báo lỗi và kiểm tra transaction rollback trước khi thử lại.
 
 Đây là cài mới schema, không chuyển user, bank, đề mẫu hoặc kết quả từ stack local cũ. Không expose schema `private` qua Data API. File bundle không chứa tài khoản, mật khẩu hoặc answer key của đề mẫu. Thay đổi schema về sau dùng migration mới, không dùng lại bundle khởi tạo.
 
@@ -60,6 +60,10 @@ Migration `20261216160000_live_answer_receipt.sql` thêm RPC xác minh biên nh�
 Áp tiếp `20261216170000_live_receipt_transport_window.sql` để PostgreSQL giữ biên nhận tối đa 10 giây trong lúc chuyển tiếp. Dấu thời gian hợp lệ vẫn phải nằm trong khoảng từ lúc mở đến hạn gốc của câu.
 
 Migration `20261216180000_live_quiz_ranking_delivery.sql` thêm RPC công bố bảng xếp hạng từ điểm đã lưu. Frontend mới nhận bảng qua kênh riêng sẵn có của từng người chơi. Nếu thông báo riêng không tới, giao diện đọc lại phòng bằng RPC. Frontend cũ vẫn dùng đường đọc hiện tại.
+
+Áp dụng `20261216190000_live_quiz_round_settlement.sql` trước khi đưa giao diện chốt điểm lên. Khi chủ phòng đóng câu hoặc kết thúc phòng, thời điểm ngừng nhận là mốc sớm hơn giữa hạn của câu và thời điểm đóng trên máy chủ. Đáp án có biên nhận trước mốc đó vẫn được tính trong cửa sổ chuyển tiếp hiện có. Nếu còn người chưa có đáp án, phòng hiện trạng thái chốt điểm tới khi cửa sổ 10 giây kết thúc. Lần đọc phòng sau mốc này chốt và phát bảng xếp hạng. Nếu mọi người chơi đủ quyền đã gửi bài khi chủ phòng đóng câu, bảng xếp hạng hiện ngay.
+
+Áp dụng `20261216200000_live_quiz_submit_latency.sql` khi không có phòng đang chơi hoặc chờ chốt điểm. Migration dùng khóa giao dịch theo phòng để đồng bộ ghi đáp án và chuyển câu, đồng thời phát mốc chốt điểm qua kênh của người trong phòng. Giao diện chỉ đọc lại khi cần đồng bộ. Khi đã bật ghi thời gian và yêu cầu có mã đối chiếu hợp lệ, phản hồi thành công có thêm thời điểm bắt đầu và kết thúc xử lý trong PostgreSQL.
 
 Để đo thời gian nhận đáp án ở preview, đặt `QUIZHUB_LIVE_ANSWER_TIMING=1` cho môi trường Preview của Cloudflare Pages. Log `live_answer_timing` ghi mốc Worker bắt đầu, nhận hết nội dung, ký xong và gọi Supabase theo cùng mã đối chiếu. Yêu cầu kèm UUID hợp lệ trong `X-QuizHub-Trace` nhận lại các mốc của chính yêu cầu trong response headers để đối chiếu khi log được lấy mẫu. Log không chứa nội dung đáp án, token hoặc chữ ký. Các mốc quan sát qua đồng hồ Workers có thể trùng nhau khi không có sự kiện I/O. [Đồng hồ Cloudflare Workers](https://developers.cloudflare.com/workers/runtime-apis/performance/)
 
@@ -124,6 +128,6 @@ Reload ứng dụng sau khi cấp quyền. Các thay đổi role/status tiếp t
 | Email chưa xác nhận | Trạng thái xác nhận trong Authentication → Users |
 | `PROFILE_MISSING` / RPC không tồn tại | Schema đã áp trước khi tạo user chưa; không tắt profile guard |
 | `check:hosted` HTTP401/403 | Publishable key có thuộc đúng project và project đang hoạt động không |
-| Taxonomy lỗi/rỗng | 33 migration/seed, public grants/RLS và schema cache |
+| Taxonomy lỗi/rỗng | 35 migration/seed, public grants/RLS và schema cache |
 
 Nguồn: [React quickstart / Connect](https://supabase.com/docs/guides/getting-started/quickstarts/reactjs), [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [password authentication](https://supabase.com/docs/guides/auth/passwords).

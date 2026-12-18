@@ -40,8 +40,18 @@ test('preview logs correlate stages while the signature keeps the original recei
     'fetch',
     vi.fn(async (url, options) => {
       expect(url).toMatch(/answer_live_question_with_receipt$/)
+      expect(options.headers['X-QuizHub-Trace']).toBe(trace)
       stamped = JSON.parse(options.body)
-      return Response.json({ message: 'LIVE_ROUND_CLOSED' }, { status: 400 })
+      return Response.json(
+        { message: 'LIVE_ROUND_CLOSED' },
+        {
+          status: 400,
+          headers: {
+            'X-QuizHub-dbStatementAt': '100000000001',
+            'X-QuizHub-dbFinishedAt': '100000000010',
+          },
+        },
+      )
     }),
   )
   const response = await onRequestPost({
@@ -69,6 +79,8 @@ test('preview logs correlate stages while the signature keeps the original recei
       .digest('hex'),
   )
   expect(response.headers.get('X-QuizHub-Trace')).toBe(trace)
+  expect(response.headers.get('X-QuizHub-dbStatementAt')).toBe('100000000001')
+  expect(response.headers.get('X-QuizHub-dbFinishedAt')).toBe('100000000010')
   expect(response.headers.get('X-QuizHub-receiptSignedAt')).toBe(
     String(record.receiptSignedAt),
   )
@@ -92,6 +104,7 @@ test('no timing data is emitted without the binding, and invalid bodies never pr
     env: { QUIZHUB_LIVE_ANSWER_RELAY: relay },
   })
   expect(response.headers.get('X-QuizHub-Trace')).toBeNull()
+  expect(fetch.mock.calls[0][1].headers['X-QuizHub-Trace']).toBeUndefined()
   expect(logs).not.toHaveBeenCalled()
   const rejected = await onRequestPost({
     request: request('x'.repeat(4097)),

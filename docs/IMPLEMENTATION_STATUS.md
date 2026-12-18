@@ -1,6 +1,307 @@
 # Trạng thái triển khai
 
-Cập nhật: 16/12/2026. Nguồn yêu cầu: [QUIZHUB_PROJECT_PLAN.md](../QUIZHUB_PROJECT_PLAN.md). Chỉ ghi pass cho kiểm thử đã chạy.
+Cập nhật: 18/12/2026. Nguồn yêu cầu: [QUIZHUB_PROJECT_PLAN.md](../QUIZHUB_PROJECT_PLAN.md). Chỉ ghi pass cho kiểm thử đã chạy.
+
+[Danh sách tính năng theo mức kiểm thử production và thứ tự ưu tiên](FEATURE_STATUS.md)
+
+## Loại và khôi phục học sinh đang làm bài
+
+- Cục bộ đạt 36 ca SQL/PGlite và 22 ca Playwright lớp học trên desktop và mobile. Ca SQL đối chiếu điểm từ đáp án đã lưu, trạng thái đã chốt, mẫu số bảng điểm khi thu hồi quyền và lượt mới khi được giao lại. Lint, 75 ca Vitest, build và `check:build` đạt.
+- Website production và kiểm tra chỉ đọc Supabase truy cập được. Đăng ký tài khoản thử qua biểu mẫu gặp `429 over_email_send_rate_limit` kể cả khi thử lại qua hộp thư tạm riêng. Một tài khoản tạo trong bước chuẩn bị đã được xóa và đối chiếu không còn phiên. Chưa mở được phiên giáo viên và học sinh để thực hiện ca loại và khôi phục trên production.
+- Lần thử tiếp theo, cả hai lần đăng nhập bằng tài khoản cung cấp đều trả `invalid_credentials`. Đối chiếu chỉ đọc trên đúng Supabase production xác nhận hai địa chỉ thử chưa có tài khoản tại dự án này. Chưa tạo lớp hoặc lượt làm từ hai tài khoản này.
+
+## Nhập Excel, CSV, sinh đề và nộp bài trên production
+
+- Hai tài khoản thử đăng ký và xác nhận email qua website. Tác giả tạo ngân hàng và tải mẫu Excel từ giao diện. Worker đọc tệp có hai dòng, một dòng lỗi điểm. Sửa lỗi trên bản xem trước rồi nhập hai câu. Bộ đo làm mất phản hồi sau lần ghi đầu tiên. Bấm thử lại trên cùng trang trả biên nhận đã ghi và ngân hàng không có câu trùng.
+- Tệp CSV UTF-8 có dấu, dấu phẩy và ngoặc kép trong nội dung nhập được một câu. Giao diện báo lỗi đáp án ở dòng còn lại và khóa nút nhập tới khi xác nhận bỏ qua. PostgreSQL xác nhận hai biên nhận nhập tương ứng 2 và 1 câu. Tài khoản người làm bài không mở được ngân hàng của tác giả.
+- Bộ sinh báo thiếu khi yêu cầu hai câu dễ từ ngân hàng chỉ có một câu dễ. Phiên bản và nội dung bản nháp giữ nguyên. Lần sinh một dễ, một vừa và một khó lấy đúng ba câu khác nhau từ ngân hàng. Đã xem trước, xuất bản phiên bản 1 chia sẻ bằng mã và nộp trên Chromium ở kích thước di động. Điểm web, lịch sử và PostgreSQL khớp 7/10 với điểm từng câu 2/2, 0/3 và 5/5.
+- Đã lưu trữ ngân hàng và đề thử, thu hồi mã, xóa lượt nộp và tài khoản người làm, khóa tài khoản tác giả và xác nhận không còn phiên thử. Hai hộp thư thử đã được xóa. Không phát hiện lỗi ứng dụng trong các ca chạy. Lint, 22 ca Playwright công cụ, 75 ca Vitest, build và `check:build` đều đạt. [Báo cáo kiểm thử](../artifacts/quizhub-hosted-authoring-tools.json) · [Dịch vụ hộp thư thử Mail.tm](https://mail.tm)
+
+## Phân quyền quản trị và kiểm duyệt trên production
+
+- Trước kiểm thử, production có 0 quản trị viên hoạt động. Chủ dự án cho phép cấp một tài khoản quản trị thử và thu hồi sau nghiệm thu. Qua giao diện, tài khoản thử cấp quyền kiểm duyệt viên và giáo viên, khóa rồi mở khóa học sinh, tạo mục danh mục ẩn và mở trang hạn mức. UI và RPC chặn quản trị viên tự hạ quyền hoặc tự khóa. Phiên học sinh đã đăng nhập bị từ chối thao tác ghi khi tài khoản đang khóa.
+- Qua giao diện và RPC, ba vai trò còn lại không có quyền quản lý tài khoản, xem hạn mức hoặc đọc nhật ký quản trị. Giáo viên tạo lớp, nhưng vai trò quản trị viên và kiểm duyệt viên không tự có quyền tạo hoặc xem lớp đó. Giáo viên và học sinh bị chặn khỏi hàng đợi kiểm duyệt. Tài khoản ngoài tác giả không đọc được trình soạn đề. Tài khoản kiểm duyệt xem được báo cáo với phạm vi dữ liệu theo quy định và bị chặn khi thử ẩn một đề riêng tư chưa được báo cáo.
+- Học sinh gửi báo cáo đề thử. Kiểm duyệt viên ẩn đề, xử lý báo cáo và khôi phục đề. Trong lúc ẩn, học sinh bị chặn đọc, mở lượt mới và ghi thêm đáp án. Lượt đã mở chốt đúng 6,67/10 từ đáp án đã lưu và không mở lại sau khi khôi phục đề. Người báo cáo thấy đúng lý do xử lý. Tám bản ghi cấp quyền, trạng thái, danh mục và kiểm duyệt khớp người thực hiện, đối tượng và các giá trị trước/sau hoặc lý do khi có. Nhật ký riêng của kiểm duyệt chỉ trả thao tác kiểm duyệt.
+- Đã thu hồi quản trị viên tạm, khóa bốn tài khoản thử, xóa phiên đăng nhập và lưu trữ nội dung thử. Nhật ký và sự kiện thu hồi quyền được giữ. Đã kiểm tra production trở về 0 quản trị viên hoạt động. Không phát hiện lỗi ứng dụng trong phạm vi đã thử. [Báo cáo kiểm thử và đối chiếu](../artifacts/quizhub-hosted-permissions-audit.json)
+
+## Đăng ký, xác nhận email và đăng nhập lần đầu trên production
+
+- Chromium mở trang đăng ký trên website chính, gửi biểu mẫu và nhận HTTP 200 từ Supabase Auth. Đã kiểm tra callback HTTPS và PKCE. PostgreSQL ghi nhận tài khoản mới và hồ sơ `member`/`active` trong khi email còn chờ xác nhận.
+- Một hộp thư thử nhận được thư xác nhận. Mở liên kết trong cùng phiên Chromium đưa người dùng đến Hồ sơ. Một phiên Chromium mới đăng nhập bằng mật khẩu, tải lại vẫn giữ phiên và bị chặn ở trang quản trị. PostgreSQL ghi nhận email đã xác nhận. Phạm vi giao thư đã thử là một hộp thư. [Báo cáo kiểm thử production](../artifacts/quizhub-hosted-signup.json) · [Dịch vụ hộp thư thử Mail.tm](https://mail.tm)
+- Đã xóa hộp thư, tài khoản, hồ sơ và phiên thử. Kiểm tra lại không còn tài khoản thử. `check:hosted` và bốn ca Playwright đăng ký với dữ liệu mô phỏng đạt. Không phát hiện lỗi cần sửa trong luồng đã thử.
+
+## Giao bài và nộp sát hạn trên production
+
+- Trên website chính, giáo viên tạo lớp và giao đề riêng tư đúng phiên bản cho hai trong ba học sinh. Cả hai người nhận mở đúng bài từ thông báo. Học sinh ngoài lớp và thành viên chưa được giao không có thông báo và bị chặn khi mở bài hoặc bắt đầu qua RPC. Học sinh không đọc được bảng điểm giáo viên hoặc kết quả của người khác.
+- Trên Chromium mobile, học sinh lưu câu trả lời, tải lại vẫn giữ đáp án, sửa câu cuối rồi nộp 1,13 giây trước hạn theo PostgreSQL. Đáp án cuối đi cùng yêu cầu nộp, bài đạt 10/10 và gửi lại yêu cầu giữ nguyên lượt và điểm. Lượt thử sau hạn được chốt từ các đáp án đã lưu, đạt 6,67/10. PostgreSQL giữ nguyên câu trả lời cũ ở câu được sửa sau hạn.
+- Kết quả học sinh, bảng điểm giáo viên, Excel và PostgreSQL khớp. Học sinh chỉ xem được điểm tổng sau hạn của lớp. Đáp án được mở khi đến giờ đóng chung của phiên bản đề, muộn hơn 35 giây trong ca thử. Không ghi nhận lỗi ứng dụng trong phạm vi kiểm tra. Không có bản sửa ứng dụng hoặc triển khai mới.
+- Đã xóa lớp, bài giao, hai lượt làm và bốn tài khoản học sinh thử, lưu trữ một đề riêng tư, khóa tài khoản giáo viên thử và xác nhận không còn phiên thử. [Báo cáo kiểm thử production](../artifacts/quizhub-hosted-classroom-deadline.json)
+
+## Live Quiz khi chủ phòng đóng câu hết giờ
+
+- Trước migration, ba đợt 90 người với cấu hình pool mặc định có p95 lần lượt 1,73, 2,17 và 1,36 giây. Thử tăng Data API pool lên 20 cho p95 8,94 giây ở đợt đầu. Đợt hai chỉ xác nhận 21/90, có 12 biên nhận hết cửa sổ chuyển tiếp và 57 yêu cầu hết thời gian ở máy khách. PostgreSQL lưu 23/90 đáp án ở đợt hai và không phát hiện sai điểm trong các đáp án đã lưu. Dừng thử nghiệm và đặt mức 10, là mặc định PostgREST, vì Management API từ chối giá trị `null` ban đầu. Ba đợt đối chứng ở mức 10 có p95 1,91, 2,43 và 1,04 giây, với 270/270 đáp án lưu đúng và khớp bảng điểm.
+- Đã thử thay đổi khóa để thao tác đóng câu hết hạn có thể chạy đồng thời với giao dịch ghi đáp án. Đợt đầu sau khi áp trên production có p95 2,41, 5,43 và 1,52 giây, lưu đủ 270 đáp án. Hai đợt tiếp theo có câu lưu lần lượt 89/90 và 1/90 khi các yêu cầu còn lại hết thời gian mà không trả dấu giờ nhận. Các đáp án đã lưu giữ đúng điểm. Đã chốt phòng thử bị gián đoạn, hoàn tác migration thử nghiệm trên production và kiểm tra hàm đóng câu đã trở về phiên bản trước. Bundle cài mới đã bỏ migration thử nghiệm.
+- Sau hoàn tác, 90 tài khoản gửi trong 7–11 ms mỗi đợt ở ba phòng. Cloudflare ghi đủ 270 biên nhận trước hạn 495–1.135 ms. Chủ phòng bấm đóng khoảng 125 ms sau hạn và bảng điểm Realtime khớp 90/90 người mỗi đợt. PostgreSQL có 270/270 đáp án với nội dung và điểm đúng. P95 lần lượt là 3,15, 1,36 và 1,10 giây. Ở đợt chậm nhất, p95 từ lúc Cloudflare gọi Data API đến lúc câu lệnh PostgreSQL bắt đầu là 2,62 giây, còn p95 xử lý câu lệnh là 135 ms. Chưa đạt mục tiêu p95 dưới 2 giây ổn định.
+- Lint, 75 ca Vitest, 36 ca SQL/PGlite, kiểm tra hosted và bundle 35 migration đều đạt. Đã xóa 24 phòng và 90 tài khoản người chơi thử, lưu trữ 24 đề thử riêng tư, khóa ba tác giả và thu hồi phiên thử. [Báo cáo đo và đối chiếu dữ liệu](../artifacts/quizhub-live90-pool-comparison.json)
+
+## Tối ưu xác nhận đáp án Live Quiz
+
+- Migration `20261216200000_live_quiz_submit_latency.sql` dùng khóa giao dịch chia sẻ theo phòng cho lượt gửi và khóa độc quyền khi chuyển trạng thái. Sau khi nhận xác nhận, trình duyệt cập nhật đáp án đã lưu ngay từ phản hồi. Người chơi nhận mốc chốt điểm qua Realtime và đọc lại qua RPC khi cần. Bản sửa giữ dấu biên nhận đã ký, mốc đóng câu và cửa sổ chuyển tiếp 10 giây. Hai mốc PostgreSQL được trả trong chẩn đoán có mã đối chiếu hợp lệ.
+- Đã thử rollback rồi áp migration trên Supabase production. Đã triển khai [bản Cloudflare Pages `0e39a724`](https://0e39a724.quizhub-taiminh.pages.dev) có relay. Website chính phục vụ asset `index-ByjAAWJu.js`. Lint, 75 ca Vitest, 36 ca SQL/PGlite, 4 ca Playwright Live Quiz, 9 ca Playwright kiểm tra bản build, query plan, cấu hình, build, `check:build` và bundle 35 migration đạt.
+- Chạy bốn lượt độc lập với cùng 90 tài khoản trong ba phòng, mỗi phòng 30 người và mỗi lượt hai câu. Hai lượt đối chứng mô phỏng truy vấn đọc phòng do trình duyệt cũ tạo ra sau xác nhận và lúc chốt. P95 gửi sớm là 4,49–5,51 giây trước triển khai và 1,66–1,80 giây sau triển khai. P95 gửi sát hạn là 1,48–1,62 giây ở hai lượt đối chứng và 1,54–3,35 giây ở hai lượt sau triển khai, so với 5,62 giây ở lần đo trước đó. Kết quả sát hạn còn dao động. Trong hai lượt sau triển khai, p95 từ lúc Cloudflare gọi Supabase tới lúc câu lệnh PostgreSQL bắt đầu là 1,09–2,87 giây, còn p95 xử lý câu lệnh là 86–870 ms ở câu sát hạn.
+- Hai lượt sau triển khai ghi nhận 180/180 đáp án sát hạn đến Cloudflare trước hạn 318–536 ms và đều được nhận dù chủ phòng đóng câu ngay khi hết giờ. Bảng xếp hạng Realtime khớp 90/90 người ở mỗi câu. PostgreSQL đối chiếu đủ 360/360 đáp án của bản mới và 360/360 của bản đối chứng, không có điểm sai. Đã dọn 12 phòng và 90 tài khoản người chơi, lưu trữ 12 đề thử riêng tư, khóa ba tài khoản tác giả và thu hồi phiên. [Báo cáo so sánh](../artifacts/quizhub-live90-latency-comparison.json)
+
+## Sửa và nghiệm thu Live Quiz khi đóng câu sát giờ
+
+- Migration `20261216190000_live_quiz_round_settlement.sql` ghi mốc ngừng nhận là thời điểm sớm hơn giữa hạn của câu và lúc chủ phòng đóng câu trên máy chủ. Biên nhận trước mốc này vẫn được xử lý trong cửa sổ chuyển tiếp 10 giây hiện có. Nếu còn người chưa có đáp án, hoãn công bố điểm và khóa chuyển câu cho tới khi chốt. Nếu đã đủ đáp án, bảng xếp hạng được phát ngay. Việc chốt và ghi đáp án dùng khóa trên cùng phòng để bảng xếp hạng đọc đủ điểm đã lưu.
+- Cục bộ đạt lint, 75 ca Vitest, 36 ca SQL/PGlite, 4 ca Playwright Live Quiz desktop/mobile, 9 ca Playwright kiểm tra bản build, kiểm tra query plan và cấu hình, build, `check:build` và bundle 34 migration. Ca SQL xác nhận biên nhận đúng hạn vẫn được lưu sau khi đóng câu, còn biên nhận từ mốc đóng trở đi bị từ chối. Ca trình duyệt xác nhận tự hiện bảng điểm khi không nhận được Broadcast.
+- Đã chạy thử migration bằng rollback trên Supabase hosted rồi áp dụng và kiểm tra lại sau commit. Đã triển khai bản build có bật relay lên [Cloudflare Pages `b9425c97`](https://b9425c97.quizhub-taiminh.pages.dev). Tên miền chính trả cùng asset `index-NpfIcFvp.js`.
+- Kiểm thử trên website chính với ba phòng × 30 người gửi trong 9–10 ms mỗi đợt. Đợt sát hạn ghi nhận 90/90 biên nhận trước hạn 263–498 ms. Cả ba phòng vào trạng thái chốt điểm khi chủ phòng đóng câu và cuối cùng nhận đủ 90/90. PostgreSQL có 180/180 đáp án cho hai đợt, mỗi phòng đủ 30 mỗi câu. Điểm của 90/90 người khớp với bảng xếp hạng Realtime ở cả hai đợt. Trình duyệt chủ phòng cũng hiển thị trạng thái chốt và kết quả cuối. P95 xác nhận ở đợt sát hạn là 5,62 giây. [Báo cáo kiểm thử 90 người](../artifacts/quizhub-live90-settlement-700.json)
+- Đã dọn ba phòng và 90 tài khoản người chơi thử, lưu trữ ba đề riêng tư, khóa ba tài khoản tác giả và xác nhận không còn phiên thử.
+
+## Kiểm tra Live Quiz và giao bài trên production
+
+- Kiểm tra trên [website chính](https://quizhub-taiminh.pages.dev), cùng asset với bản `ab840619`, bằng tài khoản, phòng và lớp thử riêng. Một phòng đầy 30 người nhận 30/30 đáp án ở cả hai đợt gửi dồn, p95 xác nhận 0,61–1,76 giây. 8/8 đáp án Cloudflare nhận 117–124 ms trước hạn được lưu và 2/2 đáp án sau hạn bị từ chối. Gửi lại cùng đáp án không cộng thêm điểm. Người thứ 31 và tài khoản ngoài phòng bị chặn đúng phạm vi. [Báo cáo một phòng](../artifacts/quizhub-hosted-live-recheck.json)
+- Ba phòng × 30 người, chừa một suất phòng trên production. Khi chủ phòng chờ xác nhận rồi mới đóng câu, cả hai đợt đều nhận 90/90 đáp án, điểm khớp cho 90/90 người. P95 xác nhận 2,19 giây ở đợt gửi sớm và 4,34 giây ở đợt sát hạn. Ở đợt thứ hai, 81/90 yêu cầu mất hơn 2 giây, p95 đoạn Cloudflare chờ Supabase là 3,89 giây. Đợt gửi cực sát hạn có 89 lượt đến Cloudflare sau hạn và bị từ chối. Lần chuẩn bị đăng nhập dồn từ cùng một IP gặp HTTP 429 ở Supabase Auth, sau đó chuẩn bị đủ phiên bằng cách giãn các lượt đăng nhập trước khi đo gửi đáp án. [Báo cáo ba phòng](../artifacts/quizhub-hosted-live90-recheck.json)
+- **Lỗi đóng câu sát giờ trên bản trước khi sửa.** Đợt đối chứng ba phòng × 30 người có 90/90 đáp án đến Cloudflare trước hạn 312–534 ms, nhưng chỉ 80 được nhận. Cả 10 lượt bị trả `LIVE_ROUND_CLOSED` đều có dấu biên nhận trước hạn 312–333 ms. PostgreSQL có 29, 22 và 29 bản ghi ở ba phòng, thiếu đúng 10 lượt này, trong đó 8 đáp án đúng. Bảng xếp hạng phản ánh dữ liệu đã lưu. RPC xét trạng thái câu tại lúc xử lý, nên lệnh đóng có thể khiến đáp án đang chờ bị từ chối dù Cloudflare đã nhận đúng giờ. [Báo cáo đối chiếu](../artifacts/quizhub-hosted-live90-close-recheck.json)
+- Giáo viên tạo lớp, hai học sinh tham gia bằng mã. Giao riêng cho một học sinh thành công. Học sinh còn lại không nhận thông báo và không mở được bài cho tới khi được bổ sung. Học sinh nhận đúng liên kết, làm trên Chromium mobile, lưu, tải lại rồi nộp 6,67/10. Kết quả web, PostgreSQL, bảng điểm và Excel khớp. Excel để trống điểm người chưa làm. Học sinh không mở được bảng điểm giáo viên. Nhận xét mở đúng lượt nộp. Giao từ trang soạn đề cũng đạt, gồm phiên bản đã chọn và chặn mở lượt trước giờ mở hoặc sau hạn nộp. [Báo cáo lớp học](../artifacts/quizhub-hosted-classroom-recheck.json)
+- **Thông báo đến chậm trên trang đang mở.** Đo 43,9 giây từ khi giao bài thành công tới khi thấy thông báo mới mà không tải lại. Trang kiểm tra lại dữ liệu mỗi 45 giây hoặc khi lấy lại tiêu điểm. Tải lại sau khi bấm thông báo vẫn giữ trạng thái đã đọc.
+- Đã dọn bảy phòng, một lớp, hai bài giao, một lượt làm và 90 tài khoản người học thử. Đã lưu trữ tám đề riêng tư, khóa ba tài khoản tác giả và thu hồi toàn bộ phiên thử. Không thay đổi mã ứng dụng, migration, cấu hình hoặc bản triển khai.
+
+## Rà soát khả năng sử dụng trên bản đang chạy
+
+- Chromium ở độ rộng 360 px đã mở Trang chủ, Khám phá, chi tiết đề, Nhập mã và Demo trên [website chính](https://quizhub-taiminh.pages.dev). Nộp và làm lại demo thành công. Tìm `Nghe hiểu` và `Nghe hieu` trả cùng 24 đề ở trang đầu. Live Quiz, Lớp học và Quản trị chuyển khách đến trang đăng nhập.
+- Mã hiện tại đạt lint, 75 ca Vitest, 35 ca SQL/PGlite, build và `check:build`. Playwright cục bộ dùng dữ liệu mô phỏng cho 20 ca thi thường và 22 ca lớp học trên desktop và mobile, tất cả đều đạt. Build vẫn cảnh báo gói Excel tải theo nhu cầu có kích thước khoảng 932 kB trước gzip.
+- `check:hosted` đọc được danh mục và xác nhận Supabase cho đăng ký bằng email với xác nhận email bắt buộc. Lượt rà soát này chỉ kiểm tra website ở chế độ khách và cấu hình công khai. Kết quả với tài khoản thật và các mốc tải đã đo nằm ở những mục bên dưới.
+
+## Phát hành bản sửa giữ bản nháp khi hết phiên — 18/12/2026
+
+- Commit `77fc2b4` đã push lên Git `dev` và triển khai production Cloudflare Pages `ab840619` bằng build có bật relay Live Quiz. Tên miền chính trả đúng asset của build. Git `main` giữ nguyên tại `a399a0e`. Không cần migration Supabase. [Website thật](https://quizhub-taiminh.pages.dev)
+- Tái hiện phiên hết hạn bằng lỗi làm mới token trên production mới. Hai đáp án vẫn ở IndexedDB. Đăng nhập lại đúng tài khoản khôi phục đủ hai đáp án, nộp đúng 7,50/10. Tài khoản khác không mở được lượt thi. Đã dọn dữ liệu thử. Lint, 75 ca Vitest, build và `check:build` đạt khi phát hành. [Báo cáo kiểm tra](../artifacts/quizhub-exam-session-expiry-release-smoke.json)
+
+## Sáu ca bổ sung cho thi thường trên production — 18/12/2026
+
+- **Hết phiên khi có bản nháp:** Trên production `74dda12`, thu hồi token làm mới của tài khoản thử để tạo lỗi `refresh_token_not_found` khi nối mạng. Hai đáp án đang nằm trong IndexedDB bị xóa. Đăng nhập lại chỉ thấy đáp án đã lưu trên Supabase. Tài khoản khác không truy cập được lượt thi. Đã sửa trên `dev` để giữ bản nháp khi phiên hết hạn, vẫn xóa khi chủ động đăng xuất hoặc khi đổi tài khoản. Chạy bản cục bộ với Supabase thật, đăng nhập lại đúng tài khoản, khôi phục cả hai đáp án và nộp được 7,50/10. Bản sửa chưa deploy.
+- **Bắt đầu đồng thời:** Hai yêu cầu mở đề giới hạn một lượt trả cùng ID, cả với hai tab cùng phiên và hai phiên đăng nhập độc lập. Supabase có một lượt duy nhất, chấm đúng 5,00/10 khi nộp và từ chối mở lượt mới sau đó.
+- **Thi trên thiết bị di động:** Production đạt ca mất mạng, nối lại và nộp 7,50/10 trên WebKit mô phỏng iPhone và Chromium mô phỏng Android. Không có điện thoại vật lý khả dụng để kiểm tra khóa màn hình, chuyển ứng dụng hoặc đổi Wi‑Fi sang 4G.
+- **Chấm sáu dạng câu:** Giao diện production lưu và chấm đúng chọn một, chọn nhiều, đúng/sai, điền đáp án, sắp xếp và ghép cặp. Điểm theo thứ tự là 2, 0, 1, 1, 2, 2. Kết quả và lịch sử khớp 8,00/10 với PostgreSQL.
+- **Mở thẳng Lịch sử sau hạn:** Đóng tab làm bài trước hạn thật. Mở Lịch sử sau hạn tự chốt đúng một lượt `expired` với 5,00/10, không cần mở lại trang bài thi hoặc gửi yêu cầu nộp.
+- **Tải thi thường trên production:** 30 tài khoản thử gửi theo đợt mở bài, lưu và nộp. P95 mở và tải bài 1,424 giây, lưu 433 ms, nộp 481 ms. Lưu đủ 90 đáp án, đúng 30 lượt, không lỗi RPC hay sai điểm. Đây là mức tải đã đo của một lượt thử.
+- Đã dọn lượt thi, thu hồi mã, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Kiểm tra cục bộ đạt lint, 75 ca Vitest, 20 ca Playwright thi thường, build và `check:build`. Không push, áp migration hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-followup-production.json)
+
+## Mất phản hồi lưu bản nháp, nối lại sau hạn trên production — 18/12/2026
+
+- Trên production `74dda12`, xác nhận khôi phục hai đáp án trong đề thi 60 giây. Supabase lưu cả hai trước hạn 4.650 ms. Chromium bị ngắt mạng và bỏ hẳn phản hồi thành công. Giao diện báo chưa đồng bộ rồi báo hết giờ khi mất mạng. PostgreSQL xác nhận cả hai đáp án đã được ghi trước hạn.
+- Khi nối mạng lại sau hạn, RPC đọc lượt thi tự chốt `expired`. Trình duyệt mở kết quả mà không gửi yêu cầu lưu hoặc nộp lại. Hai đáp án giữ nguyên, đúng một lượt thi. Kết quả, lịch sử và PostgreSQL khớp 7,50/10 với hai câu đúng, một câu bỏ trống. Bản nháp được dọn.
+- Đã dọn lượt thi và thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không phát hiện lỗi cần sửa. Không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-confirm-lost-ack-production-smoke.json)
+
+## Supabase lưu bản nháp khôi phục trước hạn nhưng trình duyệt nhận phản hồi sau hạn — 18/12/2026
+
+- Trên production `74dda12`, dùng đề thi 60 giây. Xác nhận khôi phục hai đáp án. Yêu cầu thật tới Supabase và trả xác nhận đã lưu cả hai đáp án trước hạn 4.507 ms. Chromium giữ phản hồi thành công đến sau hạn. Truy vấn PostgreSQL xác nhận cả hai đáp án đã được lưu trước hạn và vẫn giữ nguyên khi trình duyệt chưa nhận phản hồi.
+- Sau khi nhận phản hồi, trình duyệt tự yêu cầu chốt với revision vừa lưu và danh sách thay đổi rỗng. Supabase chốt đúng một lượt `expired`, tính đủ hai đáp án đã ghi trước hạn. Trang kết quả, lịch sử và PostgreSQL đều khớp 7,50/10 với hai câu đúng, một câu bỏ trống. Bản nháp được dọn.
+- Đã dọn lượt thi thử và thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không phát hiện lỗi cần sửa. Không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-confirm-late-ack-production-smoke.json)
+
+## Xác nhận khôi phục trước hạn nhưng yêu cầu tới máy chủ sau hạn — 18/12/2026
+
+- Trên production `74dda12`, dùng đề thi 60 giây có một đáp án đúng đã lưu và hai thay đổi trong bản nháp. Bấm xác nhận trước hạn. Chromium giữ riêng yêu cầu `get_attempt` ở lượt đầu và `save_attempt_answers` ở lượt hai. Khi yêu cầu bị giữ, còn lần lượt 2.784 ms và 2.250 ms theo đồng hồ Supabase. Chỉ chuyển tiếp sau khi PostgreSQL xác nhận đã qua hạn và bài vẫn chưa chốt.
+- `get_attempt` tới muộn tự chốt bài trước khi web gửi yêu cầu lưu bản nháp. `save_attempt_answers` tới muộn mang đủ hai thay đổi nhưng trả `ATTEMPT_EXPIRED` và chốt theo dữ liệu đã lưu trước hạn. Cả hai lượt giữ nguyên đáp án, hiển thị 5,00/10 với một câu đúng và hai câu bỏ trống. Kết quả, lịch sử và PostgreSQL khớp. Không phát sinh yêu cầu nộp thêm.
+- Đã dọn hai lượt thi, thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không phát hiện lỗi. Không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-confirm-slow-production-smoke.json)
+
+## Xác nhận khôi phục bản nháp sau hạn trên production — 18/12/2026
+
+- Trên production `74dda12`, mở lại bài thi 60 giây có hai thay đổi còn trong bản nháp, sau khi Supabase đã lưu một đáp án đúng khác với bản nháp. Mở hộp xác nhận khôi phục khi còn khoảng 15 giây. Tạm dừng bộ đếm trong Chromium để mô phỏng giao diện chưa cập nhật khi qua hạn. Đợi Supabase xác nhận đã qua hạn thật rồi bấm xác nhận. RPC đọc lượt thi trả `expired`, không phát sinh yêu cầu ghi đáp án hoặc nộp bài.
+- Lượt đối chứng dùng bộ đếm trình duyệt bình thường. Khi hết giờ, hộp khôi phục đóng và web tự nộp với danh sách thay đổi rỗng. Cả hai lượt chỉ tính đáp án đã lưu trước hạn, chốt một bài với 5,00/10, một câu đúng và hai câu bỏ trống. Kết quả, lịch sử và PostgreSQL khớp. Bản nháp được dọn.
+- Đã dọn các lượt thi và thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không phát hiện lỗi trong hai kịch bản. Không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-confirm-after-expiry-production-smoke.json)
+
+## Mở lại bản nháp offline sau hạn khi tab khác đã lưu nhưng chưa nộp — 17/12/2026
+
+- Trên production `74dda12`, dùng đề thi 60 giây. Đóng tab offline còn hai đáp án nháp trong IndexedDB. Tab còn kết nối lưu đáp án đúng khác bản nháp và đóng khi còn giờ để không tự nộp. Sau khi hết hạn và trước khi mở lại, PostgreSQL vẫn ghi trạng thái đang làm và giữ đáp án đã lưu. Hai đáp án nháp vẫn tồn tại cục bộ.
+- Mở lại URL lượt thi sau hạn. RPC đọc lượt thi tự chốt trạng thái `expired`. Web mở thẳng kết quả, không hiện nút khôi phục hay xử lý xung đột và không gửi yêu cầu lưu hoặc nộp. Bản nháp cục bộ được dọn. Supabase, trang kết quả và lịch sử khớp 5,00/10 với một câu đúng và hai câu bỏ trống. Đáp án đã lưu giữ nguyên, đúng một lượt thi.
+- Đã dọn lượt thi, thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không phát hiện lỗi cần sửa. Không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-restore-after-expiry-production-smoke.json)
+
+## Mở lại bản nháp offline sau khi tab khác đã lưu đáp án mới — 17/12/2026
+
+- Trên production `74dda12`, đóng tab offline có hai đáp án nháp, sau đó dùng tab còn mạng lưu đáp án khác cho câu đã sửa trong bản nháp. Cả hai lượt thử đều mở lại trước hạn và ở trạng thái đang làm. Màn hình **Khôi phục bản nháp** cảnh báo rằng giữ bản trên máy có thể thay thế đáp án đã lưu ở tab khác. Web hiển thị bản mới trên Supabase và khóa nộp trong khi chờ lựa chọn.
+- Mở lại, mở hộp xác nhận và bấm **Hủy** đều không gửi yêu cầu ghi. Xác nhận **Dùng bản đã lưu trên server** giữ đáp án mới và bỏ bản nháp. Xác nhận **Giữ thay đổi trên máy** mới gửi hai đáp án nháp theo revision hiện tại. Đối chiếu PostgreSQL và tải lại xác nhận đúng đáp án của từng lựa chọn. Hai bài vẫn ở trạng thái đang làm.
+- Đã dọn hai lượt thi, thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không phát hiện lỗi, không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-restore-conflict-production-smoke.json)
+
+## Khôi phục lượt thi sau khi đóng tab offline và mở lại trước hạn — 17/12/2026
+
+- Trên production `74dda12`, đóng tab đang mất mạng với hai đáp án trong IndexedDB. Tab còn kết nối để bài ở trạng thái đang làm. Mở lại trước hạn thì web hiện **Khôi phục bản nháp** và khóa nộp trong khi chờ lựa chọn. Supabase giữ nguyên bản đã lưu và tab mới chưa gửi yêu cầu ghi.
+- Chọn **Giữ thay đổi trên máy** và xác nhận. Hai đáp án tự đồng bộ, còn nguyên sau tải lại. Nộp được 7,50/10 với hai câu đúng và một câu bỏ trống, khớp trang kết quả, lịch sử và Supabase. Hai kịch bản cùng phiên Chromium và tách phiên đều ghi đúng một lượt thi.
+- Đã dọn lượt thi và thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không phát hiện lỗi cần sửa. Không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-restore-before-submit-production-smoke.json)
+
+## Mở lại lượt thi sau khi đóng tab offline và tab kia đã nộp — 17/12/2026
+
+- Trên production `74dda12`, đóng tab đang mất mạng sau khi xác nhận hai thay đổi đã lưu vào IndexedDB và chưa tới Supabase. Tab còn kết nối nộp và nhận 5,00/10. Kiểm thử cả hai tab dùng chung phiên Chromium và hai phiên tách riêng. Ở phiên tách riêng, bản nháp vẫn còn sau khi tab kia đã nộp.
+- Mở lại URL lượt thi khi đã có mạng. Web mở thẳng kết quả **Đã nộp** và dọn bản nháp. Theo dõi giao diện không thấy tùy chọn khôi phục hoặc xử lý xung đột. Tab mở lại không gửi yêu cầu lưu hay nộp bài. Kết quả, lịch sử và Supabase giữ nguyên đáp án, điểm 5,00/10, revision và thời điểm nộp. Mỗi kịch bản có đúng một lượt thi.
+- Đã dọn các lượt thi, thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không phát hiện lỗi trong hai kịch bản. Không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-reopen-after-submit-production-smoke.json)
+
+## Thi thường nối mạng lại sau khi tab kia đã nộp trên production — 17/12/2026
+
+- Trên production `74dda12`, kiểm tra hai tab cùng phiên trình duyệt và hai phiên trình duyệt tách riêng dùng cùng tài khoản. Một tab mất mạng, sửa một câu và điền thêm một câu. Hai thay đổi có trong bộ nhớ lưu trữ của trình duyệt nhưng chưa tới PostgreSQL. Tab còn kết nối lưu câu 1 đúng, nộp bài và nhận 5,00/10.
+- Khi nối mạng lại, tab offline tự mở kết quả **Đã nộp** và dọn bản nháp cục bộ. Không phát sinh yêu cầu lưu đáp án hoặc nộp lại từ tab đó. Supabase, kết quả và lịch sử ghi đúng một lượt, giữ nguyên đáp án, điểm 5,00/10, revision và thời điểm nộp.
+- Đã dọn các lượt thi, thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không phát hiện lỗi trong kịch bản đã thử. Không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-offline-other-submit-production-smoke.json)
+
+## Thi thường sửa hoặc nộp từ tab cũ sau khi bài đã chốt trên production — 17/12/2026
+
+- Trên build production `74dda12`, mở cùng lượt thi ở hai tab Chromium. Tab đầu lưu đáp án `8` và nộp được 5,00/10. Tab còn lại vẫn ở trang làm bài với đáp án `7`, sửa thành `9` và thử tự lưu hoặc bấm nộp ngay trong hai lượt riêng.
+- Yêu cầu tự lưu trả `ATTEMPT_FINALIZED`. Yêu cầu nộp lại trả kết quả đã chốt cho cùng lượt thi. Cả hai tab cũ tự chuyển sang kết quả **Đã nộp** với 5,00/10. Đáp án `8`, điểm, revision và mốc nộp trong PostgreSQL giữ nguyên. Mỗi tài khoản chỉ có một lượt nộp.
+- Đã dọn hai lượt thi, thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không phát hiện lỗi. Không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-finalized-tab-production-smoke.json)
+
+## Thi thường nộp từ tab đang giữ bản cũ trên production — 17/12/2026
+
+- Trên production `74dda12`, mở cùng một lượt thi ở hai tab khi câu 1 đang lưu đáp án `7`. Tab thứ nhất tự lưu `8`. Tab thứ hai vẫn thấy `7`, nhập `9` rồi bấm nộp. Yêu cầu dùng revision cũ bị Supabase trả `REVISION_CONFLICT`. Web hiện cảnh báo và khóa nộp khi chưa xử lý. PostgreSQL vẫn giữ `8`, revision mới và trạng thái đang làm.
+- Thử hai lựa chọn bằng hai lượt riêng. Xác nhận **Dùng bản đã lưu trên server** giữ `8`, nộp được 5,00/10. Xác nhận **Giữ thay đổi trên máy** mới thay `8` bằng `9`, nộp được 0,00/10. Mỗi lượt chỉ có một kết quả, khớp lịch sử và PostgreSQL.
+- Đã dọn hai lượt thi, thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không phát hiện lỗi. Không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-stale-tab-production-smoke.json)
+
+## Thi thường nộp đồng thời từ hai tab trên production — 17/12/2026
+
+- Trên production `74dda12`, hai tab Chromium dùng cùng một phiên đăng nhập và cùng một lượt thi. Đã lưu câu 1 lên Supabase trước khi thử. Hai kịch bản lần lượt sửa cùng một câu và sửa hai câu khác nhau. Mỗi cặp yêu cầu nộp dùng cùng revision và mang thay đổi chưa tự lưu. Chromium chuyển từng cặp yêu cầu đi cách nhau 0,2 ms và 0,1 ms theo đồng hồ tiến trình thử.
+- Mỗi kịch bản chốt đúng một lượt. Cả hai tab nhận cùng ID lượt thi, revision và điểm. Đáp án đã lưu trước đó giữ nguyên. Bản chốt chứa thay đổi từ yêu cầu được máy chủ xử lý trước. Thay đổi chưa lưu của tab còn lại không được gộp, kể cả khi sửa câu khác. Điểm là 7,50/10 và 5,00/10, khớp PostgreSQL, trang kết quả và lịch sử.
+- Đã dọn hai lượt thi, thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không phát hiện lỗi trong hai kịch bản. Không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-two-tabs-production-smoke.json)
+
+## Thi thường mất mạng lúc nộp bài trên production — 17/12/2026
+
+- Trên production `74dda12`, Chromium giả lập lỗi mạng ngay khi thí sinh xác nhận nộp đề 10 phút. Khi yêu cầu đầu bị chặn trước máy chủ, Supabase vẫn ghi lượt đang làm và giao diện giữ đáp án cuối chưa lưu. Sau khi nối mạng, đáp án đồng bộ và thí sinh bấm nộp lại thành công.
+- Khi máy chủ đã chốt bài nhưng Chromium bỏ phản hồi, nối mạng lại tự mở trang kết quả. Gửi lại đúng yêu cầu nộp bằng RPC trả cùng lượt và điểm. Thời điểm nộp, phiên bản dữ liệu và đáp án trong PostgreSQL giữ nguyên.
+- Mỗi kịch bản có đúng một lượt nộp, đủ hai đáp án, điểm 7,50/10 ở kết quả, lịch sử và PostgreSQL. Đã dọn lượt thi, thu hồi mã và lưu trữ các đề thử. Không phát hiện lỗi trong hai kịch bản. Không sửa mã ứng dụng, push hoặc deploy. [Báo cáo kiểm tra](../artifacts/quizhub-exam-submit-retry-production-smoke.json)
+
+## Thi thường mất mạng đến hết giờ trên production — 17/12/2026
+
+- Trên production `74dda12`, thí sinh thử mở đề 60 giây bằng mã, lưu đúng câu 1 lên máy chủ, rồi ngắt mạng trong Chromium. Khi offline, thí sinh đổi câu 1 sang đáp án sai và điền đúng câu 2. Đến hạn, giao diện báo hết giờ khi mất mạng và có hai thay đổi chưa đồng bộ. PostgreSQL vẫn giữ đúng đáp án đã lưu trước hạn.
+- Khi nối mạng lại sau hạn, bài tự chốt trạng thái `expired` và mở trang kết quả sau khoảng 1,12 giây ở lượt đo này. Không cần bấm nộp. PostgreSQL, kết quả sau tải lại và lịch sử đều khớp 5,00/10, một câu đúng và hai câu bỏ trống. Đáp án đã lưu ở câu 1 giữ nguyên, hai thay đổi offline không được ghi lên máy chủ. [Báo cáo kiểm tra](../artifacts/quizhub-exam-offline-expiry-production-smoke.json)
+- Đã dọn lượt thi và mã thử, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả. Không phát hiện lỗi trong kịch bản này. Không sửa mã ứng dụng, push hoặc deploy.
+
+## Thi thường khi mất mạng rồi kết nối lại trên production — 17/12/2026
+
+- Trên build production `74dda12`, hai tài khoản thử tạo đề 10 phút chia sẻ bằng mã và mở bài thi. Dùng Chromium ngắt mạng khoảng hai giây trong phiên của thí sinh khi đang làm bài. Thí sinh sửa một câu đã lưu và điền thêm một câu. Giao diện báo chưa đồng bộ và khóa nút nộp. PostgreSQL vẫn giữ dữ liệu trước lúc ngắt mạng.
+- Khi khôi phục mạng trước hạn, cả hai thay đổi tự đồng bộ trong khoảng 328 ms ở lần đo này. Đã đối chiếu đáp án trong PostgreSQL và xác nhận cả hai câu còn nguyên sau tải lại. Nộp bài được 5,00/10 với một câu đúng, một câu sai, một câu bỏ trống. Trang kết quả, lịch sử và PostgreSQL khớp nhau. [Báo cáo kiểm tra](../artifacts/quizhub-exam-offline-production-smoke.json)
+- Đã dọn lượt thi và mã thử, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả. Không phát hiện lỗi trong kịch bản này. Không sửa mã ứng dụng, push hoặc deploy.
+
+## Kiểm tra luồng thi thường trên production — 17/12/2026
+
+- Dùng hai tài khoản thử trên [website thật](https://quizhub-taiminh.pages.dev), build `74dda12`. Qua giao diện Chromium, tác giả xuất bản đề thi 10 phút gồm ba câu điền đáp án, chỉ chia sẻ bằng mã. Thí sinh nhận mã và mở lượt thi từ một phiên trình duyệt riêng.
+- Đáp án ở hai câu được tự lưu trên Supabase và còn nguyên khi tải lại trang và mở lượt thi trong tab mới. Thí sinh nộp một câu đúng, một câu sai và một câu bỏ trống. Trang kết quả và lịch sử đều hiển thị 5,00/10. Đối chiếu PostgreSQL xác nhận trạng thái đã nộp, hai đáp án đã lưu và đúng 2/4 điểm thô.
+- Không phát hiện lỗi trong luồng đã thử. Đã dọn lượt thi và đáp án, thu hồi mã, lưu trữ đề, xóa tài khoản thí sinh và khóa tài khoản tác giả thử. Không sửa mã ứng dụng, chạy migration, push hoặc deploy.
+
+## Chẩn đoán thời gian chờ Supabase sau khi ký biên nhận Live Quiz — 17/12/2026
+
+- Đối chiếu 240 yêu cầu production theo thời gian và trạng thái tại API Gateway Supabase. Với 20 lượt gửi trước hạn khoảng 120 ms, p95 Worker chờ là 2.743 ms, p95 `origin_time` tại Supabase là 2.735 ms và p95 `x-envoy-upstream-service-time` là 2.298 ms. Hai nguồn log không có ID chung để ghép từng yêu cầu. Số đo theo nhóm đặt phần lớn độ trễ sau khi yêu cầu đã đến Supabase. [Định nghĩa trường log Supabase](https://supabase.com/docs/guides/observability/log-field-reference)
+- Bộ đếm PostgreSQL bao phủ lần đo production ghi nhận 2.136 lượt thực thi SQL thành công của RPC, trung bình 22,15 ms và tối đa 1.074,52 ms. Log hiện có chưa đo riêng thời gian chờ kết nối PostgREST, các giai đoạn khác của giao dịch và thời gian trong gateway.
+- Chạy lại 4 phòng × 30 người trên preview `dev` hiện có ở `74dda12`. P95 Worker chờ Supabase là 198 ms cho nhóm −120 ms và 4.247 ms khi 120 người gửi dồn. Với đợt gửi dồn, 99/120 lượt chờ hơn hai giây. Bộ đếm SQL tăng đúng 220 lượt thành công, trung bình 10,46 ms/lượt và không tăng số khối đọc. Nhận đủ 20/20 lượt ở −120 ms, từ chối đúng 20/20 lượt sau hạn, lưu đủ 220/220 đáp án và đối chiếu đúng điểm của 120/120 người. [Số liệu đối chiếu](../artifacts/quizhub-live120-supabase-origin-diagnosis.json)
+- Chưa xác định được giai đoạn có thể tối ưu trong SQL/RPC. Không sửa code ứng dụng, áp migration, deploy hoặc push Git. Đã xóa bốn phòng, đáp án và 120 tài khoản người chơi thử. Bốn đề riêng tư đã lưu trữ và bốn tài khoản chủ phòng thử đã khóa.
+
+## Phát hành log thời gian Live Quiz và đo production — 17/12/2026
+
+- Deploy build của commit `74dda12` từ Git `dev` lên Cloudflare Pages production `16126531`. Bật binding ghi log thời gian và xác nhận tên miền chính trả cùng build đã kiểm tra. Không merge, push Git hoặc áp migration. Git `main` giữ nguyên tại `a399a0e`. [Website production](https://quizhub-taiminh.pages.dev)
+- Đo bốn phòng × 30 người, hai câu/phòng. Nhận 120/120 lượt gửi dồn, 56/56 ở khoảng −2,3 giây, 24/24 ở −500 ms và 20/20 ở −120 ms. Từ chối đúng 20/20 ở khoảng +500 ms. Lưu đúng 220/220 đáp án đã nhận và điểm của 120/120 người khớp kỳ vọng. Kiểm tra 240 bảng điểm cá nhân hóa, không sai khác. P95 nhận bảng xếp hạng lần đầu 0,35 giây, bảng cuối 0,74 giây.
+- 240/240 lượt có đủ mốc thời gian trong phản hồi, 58 mẫu khớp log tiến trình Cloudflare. Nhóm khoảng −120 ms có p95 từ mốc phát ước tính đến khi Worker bắt đầu là 62,3 ms, đọc nội dung 4 ms, Worker chờ phản hồi Supabase 2,74 giây. Worker nhận đủ nội dung trước hạn 52–89 ms ở cả 20 lượt. Nhóm này vẫn được nhận dù Supabase trả lời sau hạn. Mốc nhận đủ và ký xong trùng nhau ở độ phân giải đồng hồ quan sát.
+- P95 chờ Supabase là 1,93 giây ở đợt 120 người gửi dồn và 4,57 giây ở nhóm phát trước khoảng 2,3 giây. Đây là thời gian từ Worker gửi yêu cầu đến khi nhận phản hồi, chưa tách riêng mạng, chờ và xử lý trong Supabase. Không tái hiện lần thử cũ từ chối nhóm −120 ms. [Báo cáo và log lấy mẫu](../artifacts/quizhub-live120-production-worker-timing.json)
+- Đã xóa bốn phòng, đáp án và 120 tài khoản người chơi thử. Bốn đề riêng tư đã lưu trữ và bốn tài khoản chủ phòng thử đã khóa. Binding log vẫn bật ở production.
+
+## Log các mốc nhận đáp án Live Quiz trên preview — 17/12/2026
+
+- Worker ghi log có mã đối chiếu, mốc bắt đầu xử lý, nhận đủ nội dung, ký xong, bắt đầu gọi Supabase và nhận phản hồi. Yêu cầu thử có thể nhận lại các mốc trong response headers để kiểm tra toàn bộ lượt gửi dù luồng log phía Cloudflare lấy mẫu. Không ghi token, chữ ký, nội dung đáp án hoặc ID người học. Thời điểm dùng để xét hạn giữ nguyên là mốc Worker nhận đủ nội dung.
+- Chỉ bật binding thời gian ở Cloudflare Preview. Build, kiểm tra build, lint và 74 ca Vitest đạt, gồm kiểm thử chữ ký giữ mốc nhận đủ nội dung và log bỏ dữ liệu riêng tư. Bản preview là commit `74dda12`. Git `main` và bản production `0d4dfcd5` giữ nguyên. [Preview đã đo](https://5261a812.quizhub-taiminh.pages.dev)
+- Ba đợt, mỗi đợt bốn phòng × 30 người, dùng chung tập tài khoản thử. Đủ 720 bản ghi thời gian qua response headers. Đối chiếu được 151 mẫu với log trực tiếp Cloudflare, không sai mốc. Nhận đủ 360/360 lượt gửi dồn, 168/168 lượt phát trước khoảng 2,3 giây, 72/72 trước khoảng 500 ms và 60/60 trước khoảng 120 ms. Từ chối 60/60 lượt phát sau khoảng 500 ms. Lưu đúng 660/660 đáp án được xác nhận và điểm khớp cho 120/120 người ở mỗi đợt.
+- Nhóm phát trước khoảng 120 ms có p95 từ lúc phát ước tính tới lúc Worker bắt đầu là 44,4 ms. P95 nhận nội dung là 1 ms và chờ phản hồi Supabase 183 ms. Worker ghi nhận đủ nội dung trước hạn 71–90 ms. Với nhóm gửi dồn, p95 nhận nội dung là 13 ms và chờ phản hồi Supabase 3,75 giây. Mốc nhận đủ và ký xong trùng nhau ở độ phân giải đồng hồ quan sát. Giai đoạn chờ phản hồi Supabase bao gồm chuyển tiếp, chờ/xử lý và trả kết quả, chưa tách riêng bên trong. Dữ liệu preview không tái hiện lần production từ chối nhóm phát trước khoảng 120 ms. [Báo cáo và log lấy mẫu](../artifacts/quizhub-live120-preview-worker-timing.json)
+- Đã xóa 12 phòng, đáp án và 120 tài khoản người chơi thử, lưu trữ 12 đề riêng tư và khóa bốn tài khoản chủ phòng thử. Commit vẫn nằm trên `dev` cục bộ và không cần migration.
+
+## Chẩn đoán lượt gửi Live Quiz trước hạn khoảng 120 ms — 17/12/2026
+
+- Đối chiếu nhật ký của cùng build `7078832`. Hai buổi đo đều gọi RPC có biên nhận ký. Cụm 20 lượt production bị từ chối đến API Gateway Supabase lúc 02:06:50.669–.678 UTC, sau giới hạn trên ước tính của hạn là 02:06:50.666. Lệnh đóng câu đến sau lúc 02:06:51.529. Cụm 20 lượt preview được nhận đến Gateway lúc 01:52:40.473–.497, trước mốc hết hạn sớm nhất 01:52:40.501. RPC dùng dấu thời gian nhận đủ nội dung đã ký ở Cloudflare, nên thời gian chờ PostgreSQL xử lý sau khi ký không làm thay đổi kết quả. Nhật ký lịch sử chỉ có mốc của yêu cầu từ Worker đến Supabase, thiếu mốc vào Worker và lúc Worker nhận đủ nội dung.
+- Chạy phép đo ghép cặp trong bốn phòng thử × 30 người, luân phiên đường gửi production và bản preview chẩn đoán cùng một hạn máy chủ. Không tái hiện lỗi cũ: mốc khoảng −120 ms nhận 12/12 lượt qua production và 8/8 qua preview chẩn đoán, còn 20/20 sau hạn khoảng 500 ms bị từ chối. Ở tám lượt đo đủ trên preview chẩn đoán, Worker nhận đủ nội dung sau 0–2 ms kể từ khi hàm bắt đầu và dấu biên nhận trước hạn 81–89 ms. Tail production không có bản ghi cho nhóm −120 ms trong lượt chẩn đoán, nên chưa đo được phần tương ứng ngay trong Worker production.
+- Lưu đúng 220/220 đáp án và đối chiếu đúng điểm của 120 người. Chưa có bằng chứng về lỗi xử lý trong hàm hoặc cơ sở dữ liệu trong lần đo này. Không sửa cơ chế xét hạn, migration, Git `main`, bản preview `dev` hay bản production. Đã dọn dữ liệu thử và xóa bản preview chẩn đoán. Số liệu tại `artifacts/quizhub-live120-receipt-diagnosis.json`.
+
+## Phát hành bảng xếp hạng Live Quiz và đối chiếu production — 17/12/2026
+
+- Build và kiểm tra build đạt với commit `7078832` từ Git `dev`. Cloudflare Pages Production dùng deployment `0d4dfcd5`. Đã cấu hình binding mã hóa cho Pages Function nhận đáp án sát hạn trên production. Tên miền chính trả cùng build như preview và endpoint yêu cầu đăng nhập. Các migration cần thiết đã có trên Supabase dùng chung. Không chạy migration, merge hoặc push Git trong lượt phát hành. Git `main` giữ nguyên tại `a399a0e`. [Website production](https://quizhub-taiminh.pages.dev) · [Preview đối chiếu](https://61f236cb.quizhub-taiminh.pages.dev)
+- Bài đo bốn phòng × 30 người, hai câu/phòng và bốn phiên Chromium quan sát. P95 bảng xếp hạng đầu 0,45 giây trên production so với 0,37 giây trên preview. P95 bảng cuối 0,63 so với 0,53 giây. Không phiên nào vượt hai giây ở hai bảng. 240/240 bảng cá nhân hóa khớp điểm đã nhận và vị trí của người xem. P95 xác nhận đợt 120 người gửi là 2,74 giây trên production và 1,96 giây trên preview.
+- Production nhận 120/120 lượt gửi đồng thời, 56/56 ở khoảng −2,3 giây và 24/24 ở −500 ms. Ở mốc khoảng −120 ms, production từ chối 20/20 với `LIVE_ROUND_CLOSED`, còn preview nhận 20/20. Cả hai môi trường từ chối 20/20 ở +500 ms. Mốc phát là ước tính từ máy đo. Lượt này không ghi thời điểm Pages Function nhận từng yêu cầu nên chưa xác định nguyên nhân chênh lệch.
+- Supabase lưu đúng 200/200 đáp án đã xác nhận trên production và điểm của 120/120 người khớp. Không có đáp án đã xác nhận bị mất hay chấm sai. Báo cáo tại `artifacts/quizhub-live120-production-ranking.json`.
+- Đã xóa bốn phòng, đáp án và 120 tài khoản người chơi thử, lưu trữ bốn đề riêng tư và khóa bốn tài khoản chủ phòng thử.
+
+## Tối ưu bảng xếp hạng Live Quiz trên preview — 17/12/2026
+
+- Khi chủ phòng đóng câu hoặc kết thúc phòng, PostgreSQL tổng hợp điểm đã lưu một lần, rồi gửi bảng qua kênh riêng của từng người chơi còn quyền. Kênh chung chỉ thông báo số phiên bản. Nếu sự kiện riêng không tới, giao diện tải phòng qua RPC. Luồng đọc phòng và gửi bảng dùng chung cách tính điểm và thứ tự khi bằng điểm.
+- Đo lại bốn phòng × 30 người với hai câu mỗi phòng trên preview `7078832`. P95 bảng xếp hạng đầu giảm từ 6,48 còn 0,37 giây, số phiên vượt 2 giây giảm từ 115/120 còn 0/120. P95 bảng kết quả cuối giảm từ 1,32 còn 0,53 giây. Cả 120 phiên nhận trực tiếp ở cả hai lần. Đối chiếu đủ 240 bảng cá nhân hóa, không sai tên, điểm, thứ tự điểm hoặc vị trí đánh dấu người xem.
+- Nhận 120/120 lượt gửi dồn, 56/56 khoảng 2,3 giây trước hạn, 24/24 khoảng 500 ms trước hạn và 20/20 khoảng 120 ms trước hạn. Từ chối 20/20 khoảng 500 ms sau hạn. Lưu đúng 220/220 đáp án đã nhận và điểm cuối của 120/120 người khớp. Không mất tín hiệu. P95 xác nhận đợt gửi đồng thời 1,96 giây. Các mốc sát hạn là ước tính thời điểm phát theo đồng hồ máy chủ.
+- Lint, 72 ca Vitest, 35 ca SQL, bốn ca Playwright, build, kiểm tra build và bundle 33 migration đều đạt. Đã áp migration `20261216180000` trên Supabase dùng chung. Bản production `1e6ed837` và Git `main` giữ nguyên. Commit mới nằm trên `dev` cục bộ. Kết quả tại `artifacts/quizhub-live120-preview-ranking.json`. [Preview đã đo](https://61f236cb.quizhub-taiminh.pages.dev)
+- Đã xóa bốn phòng, đáp án và 120 tài khoản người chơi thử. Bốn đề riêng tư đã lưu trữ và bốn tài khoản chủ phòng đã được khóa.
+
+## Biên nhận đáp án Live Quiz sát hạn trên preview
+
+- Đối chiếu phép đo production `0b171d9` với nhật ký Supabase. Hai yêu cầu bị từ chối của nhóm phát trước hạn khoảng 120 ms đến API Gateway lúc 16:09:17.130 và 16:09:17.132 UTC. Mốc hết giờ sớm nhất là 16:09:17.158 UTC, suy từ khi cổng nhận lệnh mở câu và thời lượng 18 giây. PostgreSQL ghi hai lỗi lúc 16:09:17.218 và 16:09:17.225 UTC, trước mọi lệnh đóng câu. RPC cũ xét hạn lúc câu lệnh bắt đầu trong PostgreSQL, trước khi chờ khóa phòng. Bằng chứng xác định độ trễ nằm giữa cổng và lúc PostgreSQL bắt đầu xử lý. Nhật ký hiện có không phân rã riêng thời gian chuyển tiếp và chờ kết nối.
+- Pages Function ở preview ghi thời gian khi nhận đủ nội dung đáp án và ký thời gian cùng UUID người dùng và toàn bộ nội dung. RPC kiểm tra chữ ký, phiên đăng nhập, độ mới của biên nhận và thời hạn gốc. SQL kiểm thử chấp nhận biên nhận hợp lệ trước hạn dù xử lý sau đó, đồng thời từ chối sai tài khoản, nội dung hoặc thời gian, biên nhận cũ và yêu cầu tới sau hạn. Khóa ký nằm trong Vault và binding mã hóa của preview. Luồng mới không dùng timestamp từ trình duyệt hoặc tăng thời hạn.
+- Lượt thử dùng biên nhận cho mọi lượt gửi nhận đủ 20/20 ở mốc khoảng −120 ms, với p95 xác nhận nhóm 120 người gửi dồn là 3,01 giây. Thử chỉ đưa lượt gửi trong 1,5 giây cuối qua Pages Function giảm p95 nhóm gửi dồn còn 1,51 giây nhưng chỉ nhận 5/20 ở mốc −120 ms. Đã bỏ phương án chia luồng này và khôi phục bản dùng biên nhận cho mọi lượt gửi trên preview.
+- Lượt lặp với cửa sổ chuyển tiếp 3 giây nhận 20/20 ở mốc −120 ms nhưng 75 lượt bị từ chối ở đợt gửi dồn khi phản hồi xấp xỉ 4 giây. Migration `20261216170000` tăng tuổi tối đa của biên nhận lúc vào PostgreSQL lên 10 giây và từ chối biên nhận có timestamp trước lúc mở câu. Hạn trả lời giữ nguyên.
+- Sau khi tiếp tục ngày 17/12, bản `aad402a` trên preview chạy đủ bốn phòng × 30 người với 120 kết nối Realtime. Nhận 120/120 ở đợt gửi đồng thời, 56/56 ở mốc khoảng −2,3 giây, 24/24 ở −500 ms và 20/20 ở −120 ms. Từ chối 20/20 ở +500 ms. Lưu đúng 220/220 đáp án đã xác nhận và đối chiếu đúng điểm của 120/120 người. Không mất cập nhật. P95 mở câu đầu 0,69 giây với 0/120 phiên vượt 2 giây. P95 xác nhận gửi dồn 2,52 giây, p95 tải bảng xếp hạng lần đầu 6,48 giây và 115/120 phiên vượt 2 giây ở bước đó. Tệp đo `artifacts/quizhub-live120-preview-receipt.json`. [Preview đã đo](https://c219dab5.quizhub-taiminh.pages.dev)
+- Lint, 72 ca Vitest, 34 ca SQL, bốn ca Playwright Live Quiz/flashcard, chín ca Playwright kiểm tra bản build, build và kiểm tra bundle đều đạt trong lượt triển khai. Hai ca SQL về mốc nhận và chữ ký cũng pass khi chạy lại ngày 17/12. Hai migration biên nhận đã áp trên Supabase dùng chung. Frontend production `1e6ed837` giữ nguyên và vẫn dùng RPC trực tiếp. Git `main` giữ nguyên, các commit mới vẫn ở `dev` cục bộ.
+- Đã dọn phòng, đáp án và các tài khoản người chơi thử ở các lượt đo. Đề riêng tư đã được lưu trữ và tài khoản tác giả thử đã được khóa.
+
+## Phát hành tối ưu câu đầu Live Quiz và đo tải production — 16/12/2026
+
+- Build và kiểm tra build đạt với commit `0b171d9` trên Git `dev`. Tải bản build trực tiếp lên Cloudflare Pages Production, deployment `1e6ed837`. HTML tại `/live` của tên miền chính trùng bản preview đã đo, với CSP cho đúng WebSocket. Git `main` vẫn ở `a399a0e`. Không merge, push Git hay áp migration trong lượt phát hành này. [Website chính](https://quizhub-taiminh.pages.dev) · [Bản phát hành](https://1e6ed837.quizhub-taiminh.pages.dev)
+- Chạy lại bốn phòng × 30 người, hai câu mỗi phòng, với bốn phiên Chromium quan sát. Cả 120 phiên nhận câu đầu qua kênh riêng. P95 từ lúc chủ phòng bắt đầu tới khi có trạng thái câu đầu là 0,52 giây trên production, 0,49 giây trên preview cùng build và 2,07 giây trên production bản cũ. Số phiên vượt 2 giây lần lượt là 0/120, 0/120 và 21/120. Không mất tín hiệu ở cả bốn lần chuyển. P95 xác nhận đợt gửi 120 đáp án là 1,15 giây trên production, so với 1,40 giây trên preview.
+- Production nhận 120/120 ở đợt gửi đồng thời, 56/56 khoảng 2,3 giây trước hạn, 24/24 khoảng 500 ms trước hạn, 18/20 khoảng 120 ms trước hạn và 0/20 khoảng 500 ms sau hạn. Preview nhận 20/20 ở nhóm khoảng 120 ms và cho kết quả giống production ở các nhóm còn lại. Hai yêu cầu chênh lệch trả mã `LIVE_ROUND_CLOSED`. Thời điểm phát ước tính theo đồng hồ máy chủ. Phép đo không xác định chính xác lúc từng yêu cầu bắt đầu ở PostgreSQL.
+- PostgreSQL lưu đúng 218/218 đáp án được xác nhận, không có bản ghi cho lượt bị từ chối và cả 120 điểm trên bảng xếp hạng đều khớp. Báo cáo gồm `artifacts/quizhub-live120-production-opening.json` và `artifacts/quizhub-live120-preview-opening.json`.
+- Đã xóa bốn phòng, đáp án và 120 tài khoản người chơi thử. Bốn đề riêng tư đã lưu trữ và bốn tài khoản chủ phòng thử đã bị khóa.
+
+## Tối ưu mở câu đầu Live Quiz trên preview — 16/12/2026
+
+- Commit `0b171d9` dùng RPC mở câu đầu để gửi nội dung đã được phép xem qua kênh riêng của mỗi người chơi còn quyền. Payload chỉ chứa câu đã mở và thông tin đồng hồ, không có đáp án chấm. Nếu payload vượt 16 KiB hoặc thông báo riêng không tới, client đọc trạng thái qua RPC. SQL xác nhận người đã bị đình chỉ không nhận snapshot và tài khoản ngoài phòng không đăng ký được kênh trong phép thử hosted.
+- Chạy lại bốn phòng riêng × 30 người trên preview. Cả 120 phiên nhận trạng thái câu đầu trực tiếp từ Broadcast. P95 từ lúc chủ phòng gửi yêu cầu đến khi người chơi có trạng thái là 0,49 giây, so với 1,89 giây trên preview trước. Số phiên vượt 2 giây giảm từ 5/120 còn 0/120. Bốn phiên Chromium hiển thị câu đầu trong tối đa 1,32 giây, so với 1,83 giây trên preview trước.
+- Nhận đủ 120/120 ở đợt gửi đồng thời và chấp nhận 44/44 lượt được phát trước hạn khoảng 500 hoặc 120 ms. Từ chối đúng cả 20 lượt phát sau hạn khoảng 500 ms. Kiểm tra PostgreSQL thấy 220/220 đáp án được xác nhận có giá trị và điểm chính xác. Bảng xếp hạng của 120/120 người khớp kỳ vọng. Không mất tín hiệu ở bốn lần chuyển trạng thái.
+- Lint, 72 ca Vitest, 33 ca SQL, bốn ca Playwright desktop/mobile, build, kiểm tra build và bundle 30 migration đều đạt. Đã áp migration bổ sung lên Supabase dùng chung. Bản production `eaca56a1` vẫn dùng RPC cũ và Git `main` giữ nguyên. Commit mới nằm trên `dev` cục bộ. [Preview mới](https://bfa94daa.quizhub-taiminh.pages.dev)
+- Đã xóa bốn phòng, đáp án và 120 tài khoản người chơi thử. Bốn đề riêng tư đã lưu trữ và bốn tài khoản chủ phòng thử đã bị khóa. Số liệu tại `artifacts/quizhub-live120-preview-opening.json`.
+
+## So sánh tải Live Quiz production và preview — 16/12/2026
+
+- Chạy trên tên miền production với bốn phòng riêng, 30 người chơi và một chủ phòng mỗi phòng, hai câu/phòng. Dùng 120 kết nối Realtime thật và thêm bốn phiên Chromium quan sát. Production và preview đối chiếu cùng build `0912ab0`, dùng chung Supabase và cùng kịch bản. Không chạy thêm deploy, migration, merge hoặc push.
+- Cả hai lần đo đều nhận 120/120 ở đợt gửi đồng thời, 56/56 khi phát trước hạn khoảng 2,3 giây, 24/24 trước khoảng 500 ms, 20/20 trước khoảng 120 ms và từ chối 20/20 sau khoảng 500 ms. Mốc gửi ước tính theo đồng hồ máy chủ. Production lưu đúng 220/220 đáp án được xác nhận và bảng xếp hạng khớp điểm 120/120 người. Không có lỗi gửi ngoài từ chối hợp lệ vì hết hạn.
+- P95 xác nhận đợt 120 người gửi là 1,72 giây trên production và 1,66 giây trên preview. Lần mở câu đầu có p95 tín hiệu 0,39 so với 0,55 giây, nhưng p95 tải xong trạng thái là 2,07 so với 1,89 giây và có 21 so với 5 phiên tải quá 2 giây. Ba lần chuyển khác trên production đều có p95 tải trạng thái dưới một giây. Cả 120 phiên nhận đủ mọi tín hiệu; giao diện chậm nhất trong bốn phiên Chromium là 1,35 giây trên production và 1,83 giây trên preview. Hai lượt đo diễn ra ở thời điểm khác nhau nên chưa xác lập chênh lệch cố định giữa hai tên miền.
+- Số liệu chi tiết nằm tại `artifacts/quizhub-live120-production.json` và `artifacts/quizhub-live120-preview-optimized.json`. [Website production](https://quizhub-taiminh.pages.dev) · [Preview đối chiếu](https://fe3af658.quizhub-taiminh.pages.dev)
+- Đã xóa bốn phòng, đáp án và 120 tài khoản người chơi thử. Bốn đề riêng tư đã lưu trữ và bốn tài khoản chủ phòng thử đã bị khóa. Git `main` giữ nguyên ở `a399a0e`.
+
+## Phát hành production Phase 7 đã tối ưu — 16/12/2026
+
+- Build và `check:build` đạt với commit `0912ab0` trên `dev`. Cloudflare Pages Production dùng bản `eaca56a1`. Tên miền chính trả đúng HTML của build ở `/live` và `/flashcards`, với CSP cho đúng WebSocket Supabase. Git `main` trên origin giữ nguyên tại `a399a0e`. Không merge, push Git hay chạy migration trong lượt phát hành này. [Website chính](https://quizhub-taiminh.pages.dev) · [Bản phát hành](https://eaca56a1.quizhub-taiminh.pages.dev)
+- Lượt mở trình duyệt đầu tiên sau deploy không tìm thấy form đăng nhập trong thời hạn bài kiểm thử. Kiểm tra lại ba đường dẫn `/login`, `/live` và `/flashcards` đều tải form trong phiên khách, sau đó bốn tài khoản thử đăng nhập thành công trên tên miền chính.
+- Live Quiz đạt với một chủ phòng, hai người chơi và một người ngoài phòng. Hai người chơi nhận tín hiệu WebSocket thật khi mở câu, gửi đáp án và thấy điểm cuối 2 và 0 đúng theo câu trả lời. Tải lại giữ đáp án, gửi lại không cộng điểm, câu đã đóng từ chối đáp án mới và người ngoài phòng không đọc được trạng thái hoặc tín hiệu. Ca production kiểm tra chức năng. Số đo 4 phòng × 30 người nằm ở lượt kiểm thử trên preview.
+- Flashcard đạt trên production. Tạo thẻ, lật mặt sau, đánh giá **Nhớ** và tải lại đều đúng. Gửi lại cùng đánh giá không đổi lịch, và tài khoản khác không đọc được thẻ.
+- Đã xóa phòng, thẻ và tài khoản người chơi thử. Đề thử riêng tư đã lưu trữ và tài khoản tác giả thử đã bị khóa.
+
+## Tối ưu Live Quiz và đo lại bốn phòng — 16/12/2026
+
+- Bản `0912ab0` dùng kênh Broadcast riêng tư chỉ gửi số phiên bản trạng thái. RPC kiểm tra lại quyền khi tải phòng. Người chơi gửi song song bằng khóa chia sẻ, còn thao tác chuyển câu của chủ phòng dùng khóa độc quyền. PostgreSQL so hạn với thời điểm bắt đầu câu lệnh, trước khi chờ khóa. Ca SQL xác nhận yêu cầu bắt đầu trước hạn vẫn được nhận dù xử lý sau hạn. Không dùng giờ máy người chơi.
+- Áp migration `20261216140000_live_quiz_latency.sql` lên Supabase hosted sau khi chạy thử rollback. Cloudflare Pages phát bản `0912ab0` trên preview nhánh `dev`; Git `main` và deployment production giữ nguyên. Lint, 72 ca Vitest, 32 ca SQL, 4 ca Playwright desktop/mobile cho Live Quiz và flashcard, build, kiểm tra build và bundle 29 migration đều đạt. [Preview tối ưu](https://fe3af658.quizhub-taiminh.pages.dev)
+- Đo lại bốn phòng × 30 người, hai câu mỗi phòng. Câu đầu nhận đủ 120/120, p95 xác nhận gửi 1,66 giây so với 1,16 giây ở phép đo trước. Trước hạn khoảng 2,3 giây nhận 56/56, trước khoảng 500 ms nhận 24/24 (trước đây 1/24), trước khoảng 120 ms nhận 20/20 (trước đây 0/20). Sau hạn khoảng 500 ms bị từ chối 20/20. Mốc phát ước tính theo giờ máy chủ; RTT hiệu chuẩn tốt nhất theo phòng 133–139 ms. Lưu chính xác 220/220 đáp án đã nhận và đối chiếu đúng điểm 120/120 người.
+- P95 tín hiệu theo lần chuyển câu là 0,20–0,55 giây, trước đây 0,62–1,64 giây. Ở lần mở câu đầu, p95 tải trạng thái giảm từ 2,18 còn 1,89 giây và số phiên vượt 2 giây giảm từ 60 còn 5. Giao diện Chromium chậm nhất 1,83 giây, trước đây 2,36 giây. 120 phiên nhận đủ cả bốn lần chuyển; tài khoản phòng khác bị từ chối đăng ký kênh. Số liệu tại `artifacts/quizhub-live120-preview-optimized.json`.
+- Đã dọn bốn phòng, đáp án và 120 tài khoản người chơi thử. Bốn đề riêng tư đã lưu trữ và bốn tài khoản chủ phòng thử đã bị khóa. Commit tối ưu nằm trên `dev` cục bộ và được tải trực tiếp lên Cloudflare Preview.
+
+## Kiểm tra đồng thời bốn phòng Live Quiz và gửi sát hạn — 16/12/2026
+
+- Trên preview `dev` commit `3e09dd8`, chạy bốn phòng riêng cùng lúc với bốn chủ phòng và 120 người chơi. Dùng API Supabase thật với 120 kết nối Realtime riêng, quan sát thêm một phiên Chromium mỗi phòng trên desktop hoặc mobile. Chỉ tạo dữ liệu thử và chỉ gửi hai câu/phòng.
+- Câu đầu phát 120 yêu cầu trong khoảng 3,2 ms, hệ thống nhận đủ 120, p95 phản hồi 1,16 giây. Ở câu hai, nhóm gửi trước hạn khoảng 2,3 giây được nhận 56/56, trước khoảng 500 ms nhận 1/24, trước khoảng 120 ms nhận 0/20 và sau khoảng 500 ms nhận 0/20. Mốc gửi là ước tính từ thời gian máy chủ, với RTT hiệu chuẩn tốt nhất theo phòng khoảng 130–150 ms. 63 lượt bị từ chối đều trả mã `LIVE_ROUND_CLOSED`.
+- Đối chiếu PostgreSQL xác nhận đủ 177/177 đáp án đã được API nhận, đúng giá trị và điểm từng câu. Điểm trên bảng xếp hạng khớp với đáp án của cả 120 người. Hàm nhận đáp án kiểm tra hạn sau khi khóa phòng. Phép đo không phân rã thời gian truyền mạng và thời gian chờ khóa, nên không xác định được yêu cầu cụ thể nào đã tới máy chủ trước hạn.
+- Cả 120 phiên nhận WebSocket ở cả bốn lần mở/đóng câu. P95 theo từng lần chuyển là 0,62–1,64 giây cho tín hiệu và 1,19–2,18 giây cho trạng thái mới. Ở lần mở câu đầu, 60/120 phiên mất hơn 2 giây để tải trạng thái. Giao diện Chromium hiển thị trạng thái mới chậm nhất 2,36 giây. Đây là một lượt đo trên project hosted dùng chung với website chính. Không thay đổi Git `main`, code, migration hoặc deployment. [Preview đã đo](https://b4698601.quizhub-taiminh.pages.dev)
+- Đã dọn bốn phòng, toàn bộ đáp án và 120 tài khoản người chơi thử. Bốn đề riêng tư đã lưu trữ và bốn tài khoản chủ phòng thử đã bị khóa. Số liệu nằm trong `artifacts/quizhub-live120-preview.json`.
+
+## Kiểm tra tải Live Quiz với 30 người trên preview dev — 16/12/2026
+
+- Dùng một phòng riêng trên preview commit `3e09dd8`, một chủ phòng và 30 người chơi có tài khoản Supabase riêng. Ba đợt, mỗi đợt phát 30 yêu cầu gửi đáp án trong dưới 1 ms từ máy đo. Cả 30 người chơi dùng API và Realtime thật. Chromium xem giao diện preview bằng ba phiên gồm chủ phòng, một người chơi desktop và một người chơi mobile.
+- Đạt 90/90 đáp án ở cả RPC đọc trạng thái và bảng lưu. Giá trị đáp án, điểm từng câu và điểm tổng của cả 30 người khớp kỳ vọng. Gửi lại 30 đáp án của câu cuối vẫn giữ 90 bản ghi và tổng điểm 120. Không có lỗi gửi hoặc tải trạng thái.
+- P95 xác nhận gửi là 289–437 ms theo đợt, chậm nhất 440 ms. P95 nhận WebSocket khi mở hoặc đóng câu là 544–965 ms. P95 nhận tín hiệu và tải trạng thái mới là 760–1.450 ms, chậm nhất 1.459 ms. Ba phiên Chromium cập nhật giao diện trong tối đa 1.821 ms kể từ yêu cầu chuyển trạng thái của chủ phòng. Số đo bao gồm mạng từ máy kiểm thử đến Supabase. Đây là kết quả cho một phòng với ba câu, chưa đo nhiều phòng song song hoặc đáp án gửi sát hạn.
+- Sau khi đối chiếu, đã dọn phòng, đáp án và 30 tài khoản người chơi thử. Đã lưu trữ đề riêng tư và khóa tài khoản tác giả thử. Ghi số liệu chi tiết tại `artifacts/quizhub-live30-preview.json`. Không sửa code, push, chạy migration hay deploy trong lượt đo này. [Bản preview đã đo](https://b4698601.quizhub-taiminh.pages.dev)
+
+## Nghiệm thu preview Phase 7 trên dev — 16/12/2026
+
+- Đã áp đúng năm migration `20261216090000`, `20261216100000`, `20261216110000`, `20261216120000` và `20261216130000` lên dự án Supabase hosted của QuizHub. Chạy thử trong giao dịch rollback trước, sau đó áp năm tệp của commit `3e09dd8` cùng một giao dịch. Đã xác nhận các đối tượng Live Quiz, flashcard, thư viện, ghép cặp/sắp xếp, bảng tín hiệu trong publication Realtime và bucket media riêng tư.
+- Cloudflare Pages ghi nhận commit `3e09dd8` ở môi trường **Preview**, nhánh **dev**. Hai đường dẫn tải trực tiếp với CSP cho đúng WebSocket Supabase. GitHub `main` vẫn ở `a399a0e` và deployment Production vẫn là `3601eb7b`. [Preview dev](https://dev.quizhub-taiminh.pages.dev) · [Bản build đã kiểm tra](https://b4698601.quizhub-taiminh.pages.dev)
+- Chromium dùng bốn tài khoản và phiên riêng qua Auth thật. Một chủ phòng mở đề hai câu, hai người chơi tham gia trên desktop và mobile, một tài khoản ngoài phòng bị từ chối cả giao diện lẫn API. Hai người chơi nhận thay đổi qua WebSocket thật. Cả hai gửi câu trả lời trong cùng câu và nhận điểm 2 và 0 như dự kiến. Tải lại vẫn giữ câu trả lời, gửi lại cùng dữ liệu không tính thêm điểm và câu đã đóng từ chối đáp án mới. Ca này kiểm tra chức năng với hai người chơi, chưa đo tải đồng thời.
+- Flashcard trên preview chạy qua UI và API thật. Kiểm tra tạo thẻ, ẩn mặt sau đến khi lật, chọn **Nhớ**, giữ ngày ôn tiếp sau khi tải lại, gửi lại không dời lịch lần nữa và tài khoản khác không đọc được thẻ.
+- Sau khi nghiệm thu, đã xóa phòng, thẻ và ba tài khoản thử. Đề riêng tư đã được lưu trữ và tài khoản tác giả thử đã bị khóa để giữ tham chiếu phiên bản.
 
 ## Phase 7 trên nhánh dev — 16/12/2026
 
@@ -9,7 +310,15 @@ Cập nhật: 16/12/2026. Nguồn yêu cầu: [QUIZHUB_PROJECT_PLAN.md](../QUIZH
 - Trình soạn và lượt thi thường hỗ trợ **ghép cặp**, **sắp xếp** và **rút ngẫu nhiên một số câu độc lập theo lượt**. Câu hỏi có thể đính kèm ảnh và audio trong bucket riêng tư. Người được cấp quyền tải media qua phiên đăng nhập và trình duyệt dùng URL nội bộ trong bộ nhớ. Luồng này dùng phiên xác thực thay cho signed URL. Tác giả có thể xóa tệp chưa được tham chiếu.
 - Thêm nhập câu hỏi từ CSV UTF-8, in hoặc lưu PDF từ trang kết quả qua trình duyệt và lựa chọn tiếng Việt/Anh cho điều hướng, trang chủ và một phần màn hình Live Quiz. Các phần giao diện khác vẫn dùng tiếng Việt. Chấm bài tự luận thủ công chưa được triển khai.
 - Cục bộ đạt lint, 72 ca Vitest, 31 ca SQL/PGlite, 6 ca kiểm tra cấu hình, 1 ca query plan, build, kiểm tra build và tạo bundle 28 migration. SQL xác nhận phòng lưu điểm cho đủ 30 người theo lượt và từ chối người thứ 31. Đây là phép thử giới hạn và tính đúng của dữ liệu. Đạt 117 ca Playwright gồm nền tảng (8), soạn đề và tài khoản (26), phòng thi (20), công cụ (20), lớp học (22), kiểm duyệt (12) và bản build (9). Các luồng Live Quiz và flashcard chạy trên desktop/mobile bằng HTTP và WebSocket fixtures.
-- Nâng cấp từ migration thứ 7 đến thứ 28 chạy thành công trong một giao dịch rollback trên PostgreSQL 17 cục bộ có schema Supabase. Kiểm tra được mục publication Realtime và bucket riêng tư. Chưa đo tải WebSocket thật hoặc kiểm thử upload/download qua API hosted. Năm migration Phase 7 và bản build chưa được áp lên hosted.
+- Trong lượt phát triển cục bộ, nâng cấp từ migration thứ 7 đến thứ 28 chạy thành công trong một giao dịch rollback trên PostgreSQL 17 có schema Supabase. Kiểm tra được mục publication Realtime và bucket riêng tư. Kết quả hosted của lượt tiếp theo nằm ở mục nghiệm thu preview phía trên.
+
+## Đo tải phòng thi và đối chiếu đáp án — 16/12/2026
+
+- Chạy trên PostgreSQL 17.12 và PostgREST 16.7 cô lập, với máy ảo Docker 8 CPU, khoảng 7,75 GiB RAM và pool 30 kết nối. Áp 23 migration hiện tại vào database trống. Dùng tài khoản giả và một đề có thời gian gồm 40 câu đúng/sai. Mỗi đợt gửi đồng thời yêu cầu mở bài, tải đề, lưu đáp án, tải lại, nộp các câu còn chờ lưu, gửi lại yêu cầu nộp và đọc kết quả. Mục tiêu p95 của từng luồng chính dưới 2 giây.
+- Tăng tải qua 20, 50, 100, 200, 400, 600, 800 rồi 900 người. Ba đợt 800 người đều đạt ngưỡng, p95 mở bài 1,69–1,85 giây, lưu 0,54–0,86 giây, nộp 0,84–1,18 giây. Ở 900 người, tất cả bài vẫn chốt đúng và chứa đủ 36.000 đáp án. p95 nộp 1,03 giây, p95 mở bài 2,37 giây nên dừng tăng tải.
+- Đợt trộn 400 người lưu và 400 người nộp cùng lúc có p95 lần lượt 0,83 và 0,81 giây. Cả 800 lượt cuối cùng được chốt đúng. Tổng cộng 11 đợt có 5.470 lượt thi, 218.800 đáp án, 0 lỗi RPC và 0 sai khác khi kiểm tra từng đáp án, cờ đánh dấu, điểm và kết quả gửi lại. Báo cáo số liệu cục bộ nằm trong `artifacts/quizhub-burst-load.json` và `artifacts/quizhub-burst-load-boundary.json`.
+- Chạy lại `npm run test:e2e:exam`. Đạt 20/20 ca Chromium desktop và mobile với HTTP fixtures, gồm tự lưu, tải lại, mất mạng, kết nối lại, khôi phục đáp án chờ đồng bộ và nộp bài.
+- Phép đo dùng cổng localhost, không tạo tải lên website hoặc Supabase production. 800 người là mức đạt đã lặp lại trong môi trường đo. Số người đồng thời trên hosted còn phụ thuộc tài nguyên, pool, mạng và lưu lượng thực. Tài khoản đã xác thực bằng JWT thử, không đo lượt đăng nhập dồn dập qua Supabase Auth. Không thay đổi nhánh `main`.
 
 ## Tìm đề không dấu, demo và mật khẩu — 16/12/2026
 

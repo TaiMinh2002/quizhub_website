@@ -11,6 +11,8 @@ Các tính năng sau cần Supabase đã áp đủ 7 migration hiện tại. Ki�
 5. Chọn file `.xlsx` tối đa 2 MB/500 dòng. Không dùng `.xlsm`, formula, hyperlink, ZIP64, macro hay liên kết ngoài. Dán formula dưới dạng giá trị trước khi import. Workbook quá lớn khi giải nén hoặc phân tích quá 10 giây bị từ chối.
 6. Mở từng dòng preview để sửa lỗi hoặc đánh dấu xác nhận bỏ qua dòng lỗi. Bấm nhập sau khi kiểm tra. Server validate lại, chia 50 câu/batch và báo trạng thái từng batch.
 
+Tệp `.csv` cũng dùng cùng màn hình nhập và thứ tự cột như mẫu Excel. Lưu dưới dạng UTF-8, phân cách cột bằng dấu phẩy. Nếu một ô chứa dấu phẩy hoặc dấu ngoặc kép, đặt ô trong ngoặc kép và viết mỗi dấu ngoặc kép trong nội dung hai lần. Cột cuối `case_sensitive` có thể bỏ trống.
+
 Nếu mất response, **giữ nguyên trang** và bấm thử lại; batch UUID và payload được giữ nguyên, receipt DB ngăn tạo trùng. Các batch đã hoàn tất không rollback khi batch sau lỗi. Sau khi bắt đầu gửi, preview bị khóa để giữ payload retry nhất quán. Đóng/reload rồi upload lại tạo phiên mới và **có thể thêm bản sao**; hãy kiểm tra ngân hàng trước khi bắt đầu lại.
 
 ## Sinh đề ngẫu nhiên

@@ -72,6 +72,8 @@ export async function onRequestPost({ request, env }) {
       receiptSignedAt: null,
       upstreamStartedAt: null,
       upstreamCompletedAt: null,
+      dbStatementAt: null,
+      dbFinishedAt: null,
     }
   }
   if (!env.QUIZHUB_LIVE_ANSWER_RELAY)
@@ -123,6 +125,7 @@ export async function onRequestPost({ request, env }) {
           authorization,
           apikey: key,
           'Content-Type': 'application/json',
+          ...(timing?.expose && { 'X-QuizHub-Trace': timing.traceId }),
         },
         body: JSON.stringify({
           p_body: body,
@@ -131,7 +134,13 @@ export async function onRequestPost({ request, env }) {
         }),
       },
     )
-    if (timing) timing.upstreamCompletedAt = Date.now()
+    if (timing) {
+      timing.upstreamCompletedAt = Date.now()
+      for (const stage of ['dbStatementAt', 'dbFinishedAt']) {
+        const value = result.headers.get(`X-QuizHub-${stage}`)
+        if (/^\d{1,15}$/.test(value ?? '')) timing[stage] = Number(value)
+      }
+    }
     return finish(
       new Response(result.body, {
         status: result.status,

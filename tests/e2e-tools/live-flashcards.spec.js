@@ -48,7 +48,82 @@ async function signInFixture(page, next, handler) {
   await expect(page).toHaveURL((url) => url.pathname === next)
 }
 
-test('join Live Quiz, submit only the current round and refresh after a Realtime update', async ({
+test('host waits for a settled Live Quiz ranking without a Realtime message', async ({
+  page,
+}) => {
+  const room = {
+    id: roomId,
+    title: 'Đề nhanh',
+    position: 1,
+    count: 1,
+    is_host: true,
+    member_count: 1,
+    phase: 'question',
+    revision: 1,
+    deadline: new Date(Date.now() + 60000).toISOString(),
+    item: {
+      id: 'question',
+      type: 'true_false',
+      content: { blocks: [{ kind: 'text', text: 'Câu hỏi của phòng.' }] },
+      options: [],
+    },
+  }
+  let settlesAt = null
+  await signInFixture(page, '/live/' + roomId, (endpoint) => {
+    const server_now = new Date().toISOString()
+    if (endpoint === 'publish_live_ranking') {
+      settlesAt = Date.now() + 2200
+      return {
+        phase: 'settling',
+        position: 1,
+        revision: 2,
+        server_now,
+        settles_at: new Date(settlesAt).toISOString(),
+        ranking: null,
+      }
+    }
+    if (endpoint === 'get_live_room') {
+      if (!settlesAt) return { ...room, server_now }
+      if (Date.now() < settlesAt)
+        return {
+          ...room,
+          phase: 'settling',
+          revision: 2,
+          server_now,
+          item: null,
+          deadline: null,
+          settles_at: new Date(settlesAt).toISOString(),
+          ranking: null,
+        }
+      return {
+        ...room,
+        phase: 'finished',
+        revision: 3,
+        server_now,
+        item: null,
+        deadline: null,
+        settles_at: null,
+        ranking: [{ name: 'Người chơi', score: 2, you: false }],
+      }
+    }
+  })
+  await page.getByRole('button', { name: 'Đóng câu', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText(
+    'Đang xử lý các đáp án gửi đúng hạn',
+  )
+  await expect(
+    page.getByRole('heading', { name: 'Kết quả cuối cùng' }),
+  ).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Câu tiếp theo' })).toHaveCount(
+    0,
+  )
+  await expect(
+    page.getByRole('heading', { name: 'Kết quả cuối cùng' }),
+  ).toBeVisible()
+  await expect(page.getByText('Người chơi · 2 điểm')).toBeVisible()
+})
+
+test('join Live Quiz and confirm answers and settlement without redundant room reads', async ({
   page,
 }) => {
   let phase = 'lobby'
@@ -163,14 +238,25 @@ test('join Live Quiz, submit only the current round and refresh after a Realtime
   await page.getByRole('button', { name: 'Gửi trả lời' }).click()
   await expect(page.getByText('Đã nhận câu trả lời.')).toBeVisible()
   expect(answer).toEqual({ value: true })
-  await expect.poll(() => reads).toBeGreaterThan(readsBeforeOpening)
-  const readsBeforeRanking = reads
+  expect(reads).toBe(readsBeforeOpening)
+  send(roomTopic, 'room_changed', {
+    phase: 'settling',
+    position: 1,
+    revision: 5,
+    server_now: new Date().toISOString(),
+    settles_at: new Date(Date.now() + 10000).toISOString(),
+  })
+  await expect(page.getByRole('status')).toContainText(
+    'Đang xử lý các đáp án gửi đúng hạn',
+  )
+  expect(reads).toBe(readsBeforeOpening)
   phase = 'finished'
-  send(roomTopic, 'room_changed', { revision: 5, ranking: true })
+  send(roomTopic, 'room_changed', { revision: 6, ranking: true })
   send(personalTopic, 'round_ranking', {
     phase,
     position: 1,
-    revision: 5,
+    revision: 6,
+    server_now: new Date().toISOString(),
     ranking: [{ name: 'Người chơi', score: 1 }],
     you_index: 0,
   })
@@ -178,7 +264,7 @@ test('join Live Quiz, submit only the current round and refresh after a Realtime
     page.getByRole('heading', { name: 'Kết quả cuối cùng' }),
   ).toBeVisible()
   await expect(page.getByText('Người chơi (bạn) · 1 điểm')).toBeVisible()
-  expect(reads).toBe(readsBeforeRanking)
+  expect(reads).toBe(readsBeforeOpening)
 })
 
 test('create and review a flashcard, hiding the back until it is flipped', async ({
